@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),E=require('../dist/engine.js');
+const assert=require('node:assert/strict'),E=require('../docs/engine.js');
 const base={players:['A','B'],w:5,h:5,mode:'turn',limit:60,yo:true,diag:true,min:2,custom:true};
 let g=E.make(base,'кошка',1000);
 assert.equal(g.board.slice(10,15).join(''),'КОШКА');assert(E.available(g,5));assert(!E.available(g,0));assert(E.adj(5,11,5,true));assert(!E.adj(5,11,5,false));
