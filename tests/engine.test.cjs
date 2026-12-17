@@ -9,3 +9,9 @@ g=E.make({...base,mode:'game',limit:10},'кошка',0);E.skip(g,'Пропуск
 g=E.make(base,'кошка',0);assert(E.expire(g,60000));assert.equal(g.skips[0],1);assert.equal(g.turn,1);E.resign(g,61000);assert.equal(g.winner,0);
 g=E.make({...base,w:4,h:6,diag:false,mode:'none'},'рыба',0);assert.equal(g.board.length,24);assert.equal(g.deadline,null);assert(!E.adj(4,9,4,false));assert.equal(E.normalize('ЁЖ',true),'еж');
 console.log('Engine tests passed');
+const sample=['рыба','окно','книга','кошка','ракета'];
+assert.equal(E.chooseSeed(sample,5,()=>0),'книга');
+assert.equal(E.chooseSeed(sample,5,()=>0),'книга');
+assert.equal(E.chooseSeed(sample,5,()=>0.9999),'кошка');
+assert.equal(E.chooseSeed(sample,12,()=>0),'');
+console.log('Independent random starting word tests passed');
