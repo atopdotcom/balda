@@ -1,0 +1,4 @@
+Russian noun list derived from OpenCorpora (https://opencorpora.org/), source version 0.92, revision 417150, obtained via pymorphy3-dicts-ru 2.4.417150.4580142.
+Original dictionary data: Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0), https://creativecommons.org/licenses/by-sa/3.0/
+Changes: retained headwords tagged NOUN, nominative, normal form; excluded proper-name, abbreviation and error tags; retained only Cyrillic words, length 2–36. Sorted and deduplicated. The derived dictionary.js is distributed under the same CC BY-SA 3.0 license.
+Pymorphy3 project: https://github.com/no-plagiarism/pymorphy3

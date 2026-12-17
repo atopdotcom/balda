@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),E=require('../dist/engine.js');
+const base={players:['A','B'],w:5,h:5,mode:'turn',limit:60,yo:true,diag:true,min:2,custom:true};
+let g=E.make(base,'кошка',1000);
+assert.equal(g.board.slice(10,15).join(''),'КОШКА');assert(E.available(g,5));assert(!E.available(g,0));assert(E.adj(5,11,5,true));assert(!E.adj(5,11,5,false));
+let p={index:5,letter:'Т'},path=[5,11,10];assert.equal(E.word(g,p,path),'ТОК');assert.equal(E.commit(g,p,path,2000),'');assert.equal(g.scores[0],3);assert.equal(g.turn,1);assert.equal(g.board[5],'Т');assert.equal(E.replay(g,0)[5],'');assert.equal(E.replay(g,1)[5],'Т');
+assert(E.validate(g,{index:6,letter:'А'},[6,11,6]));assert(E.validate(g,{index:6,letter:'А'},[10,11]));
+E.skip(g,'Пропуск',3000);E.skip(g,'Пропуск',4000);E.skip(g,'Пропуск',5000);assert.equal(g.status,'done');assert.equal(g.winner,0);
+g=E.make({...base,mode:'game',limit:10},'кошка',0);E.skip(g,'Пропуск',4000);assert.equal(g.remaining[0],6);assert(E.expire(g,14000));assert.equal(g.winner,0);
+g=E.make(base,'кошка',0);assert(E.expire(g,60000));assert.equal(g.skips[0],1);assert.equal(g.turn,1);E.resign(g,61000);assert.equal(g.winner,0);
+g=E.make({...base,w:4,h:6,diag:false,mode:'none'},'рыба',0);assert.equal(g.board.length,24);assert.equal(g.deadline,null);assert(!E.adj(4,9,4,false));assert.equal(E.normalize('ЁЖ',true),'еж');
+console.log('Engine tests passed');
