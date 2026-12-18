@@ -142,3 +142,18 @@ body:has(#game:not(.hidden)) main{width:min(1440px,100%)}
  #game .board-wrap{width:min(100%,490px,max(145px,calc((100dvh - 470px)*var(--cols)/var(--rows))))}
  #game:has(.board:not(.board-ended)){padding-bottom:clamp(260px,36dvh,390px)}
 }
+
+/* Keep the letter keyboard and move actions together, with square keys capped by a real board cell. */
+#game .game-controls{--key-cols:9;--key-gap:5px;--cell-size:32px;--key-side:min(var(--cell-size),9dvh);--keyboard-width:min(100%,calc(var(--key-cols) * var(--key-side) + (var(--key-cols) - 1) * var(--key-gap)))}
+#game .keyboard{width:var(--keyboard-width);grid-template-columns:repeat(var(--key-cols),minmax(0,1fr));gap:var(--key-gap);margin:5px auto 6px}
+#game .keyboard button{width:100%;max-width:var(--cell-size);aspect-ratio:1;height:auto;min-height:0;max-height:var(--cell-size);padding:0;font-size:clamp(11px,min(calc(var(--key-side) * .64),5.6cqi),42px)}
+#game #message{width:var(--keyboard-width);margin:2px auto}
+#game #game-actions{width:var(--keyboard-width);max-width:100%;margin:0 auto 7px}
+#game #game-actions button{min-height:42px;font-size:17px}
+@media(max-width:700px){
+ #game .game-controls{--key-cols:7;--key-side:min(var(--cell-size),6.5dvh)}
+ #game #game-management{grid-template-columns:1fr}
+ #game .sound-check{grid-column:auto}
+ #game #game-actions button{min-height:39px;font-size:16px}
+ #game:has(.board:not(.board-ended)){padding-bottom:calc(var(--controls-height,275px) + 8px)}
+}
