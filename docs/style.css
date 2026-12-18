@@ -157,3 +157,12 @@ body:has(#game:not(.hidden)) main{width:min(1440px,100%)}
  #game #game-actions button{min-height:39px;font-size:16px}
  #game:has(.board:not(.board-ended)){padding-bottom:calc(var(--controls-height,275px) + 8px)}
 }
+
+/* Enter and reset are keys in the same grid, immediately following Я. */
+#game .game-controls{--key-cols:9}
+#game .keyboard .key-enter{grid-column:span 2;max-width:none;aspect-ratio:auto;height:100%;font-size:clamp(11px,calc(var(--key-side)*.35),20px);background-color:var(--green);color:#fff}
+#game .keyboard .key-reset{background-color:#bd3030;color:white;border-color:#9c2424;font-size:clamp(17px,calc(var(--key-side)*.78),43px);line-height:1;box-shadow:0 3px 0 #831d1d,inset 0 1px 0 #ffffff60}
+#game .keyboard .key-reset:disabled{opacity:.5}
+
+#game .keyboard .key-enter{background-color:#e1f2e2;color:#237c36;border-color:#77b584;font-size:clamp(18px,calc(var(--key-side)*.78),43px);line-height:1;box-shadow:0 3px 0 #64a477,inset 0 1px 0 #fff}
+#game .keyboard .key-reset{background-color:#fde6e6;color:#c12323;border-color:#da9393;box-shadow:0 3px 0 #c27c7c,inset 0 1px 0 #fff}
