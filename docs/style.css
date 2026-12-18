@@ -68,3 +68,55 @@
  #game .keyboard button{min-height:41px;font-size:23px}
  #game .board{width:min(100%,490px,max(165px,calc((100dvh - 442px) * var(--cols) / var(--rows))))}
 }
+
+/* Handoff cover occupies precisely the board; the player columns share their headings. */
+#game .board-wrap{position:relative;width:min(100%,490px);--cols:5;--rows:5}
+#game .board-wrap .board{width:100%;max-width:none}
+#game .board-covered{visibility:hidden;pointer-events:none}
+#game .turn-cover{position:absolute;inset:0;width:100%;height:100%;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px;background:linear-gradient(155deg,#3979ca,#205499);color:#fff;border:2px solid #17457d;border-radius:14px;box-shadow:0 5px 0 #123862,inset 0 2px 0 #ffffff50;text-align:center;white-space:normal}
+#game .turn-cover.amber{background:linear-gradient(155deg,#cb853a,#9c541c);border-color:#854819;box-shadow:0 5px 0 #6f3914,inset 0 2px 0 #ffffff50}
+#game .turn-cover strong{font-size:clamp(26px,5vw,48px);line-height:1.1}
+#game .turn-cover span{font-size:16px;font-weight:600}
+#game .game-controls{width:min(100%,490px);z-index:4}
+#game .keyboard{grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;margin-bottom:6px}
+#game button:not(.cell):not(.turn-cover):not(.link-button){box-shadow:0 3px 0 #abbbae,inset 0 1px 0 #ffffffd9;background-image:linear-gradient(to bottom,#ffffff18,#142c2410);transition:transform .06s,box-shadow .06s}
+#game button.primary{box-shadow:0 3px 0 #143628,inset 0 1px 0 #ffffff50}
+#game button:not(.cell):not(:disabled):active{transform:translateY(3px);box-shadow:0 0 0 transparent,inset 0 2px 3px #0002}
+#game .keyboard button{min-height:44px;font-size:clamp(21px,3.8vw,29px);opacity:1}
+#game .keyboard button:disabled{opacity:.5;box-shadow:none}
+#game .moves{padding:0;overflow:hidden}
+#game .game-top{border:0;border-radius:0}
+#game .player-summary{gap:0}
+#game .player{min-height:0;padding:4px 8px;border-width:2px}
+#game .player .name{font-size:15px}
+#game .score{font-size:21px}
+#game .player-foot{margin-top:1px;font-size:11px}
+#game .clock{font-size:17px}
+#game #moves{padding:6px 8px;min-height:74px;max-height:calc(100dvh - 315px);overflow:auto}
+#game .word-columns{gap:0}
+#game .word-column{padding:0 5px}
+#game .word-column+.word-column{padding-left:8px}
+#game #game-management{border-top:1px solid var(--line);padding:8px}
+#game #message{min-height:17px;font-size:14px;margin-bottom:3px}
+#game .secondary-actions{gap:5px;margin-top:7px}
+#game .secondary-actions button{flex:1;min-height:35px;padding:4px;font-size:12px}
+#game .sound-check{min-height:27px;margin:9px 0 0;font-size:13px}
+@media(min-width:701px){
+ #game .board-wrap{width:min(100%,490px,max(220px,calc((100dvh - 310px)*var(--cols)/var(--rows))))}
+ #game .game-controls{width:min(100%,490px,max(220px,calc((100dvh - 310px)*var(--cols)/var(--rows))))}
+}
+@media(max-width:700px){
+ #game .game-layout{grid-template-areas:"moves" "main";gap:7px}
+ #game .moves{grid-area:moves}
+ #game #moves{min-height:30px;max-height:76px;padding:2px 6px}
+ #game .word-entry{padding:2px 0;font-size:13px}
+ #game #game-management{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:5px}
+ #game #message{grid-column:1/-1;min-height:0;margin:0}
+ #game #message:empty{display:none}
+ #game .actions button,#game .secondary-actions button{min-height:34px;font-size:13px;padding:3px}
+ #game .secondary-actions{margin:0}
+ #game .sound-check{grid-column:1/-1;margin:0;min-height:24px}
+ #game .game-controls{width:min(100%,490px);padding:3px 8px calc(6px + env(safe-area-inset-bottom))}
+ #game:has(.board:not(.board-ended)){padding-bottom:210px}
+ #game .board-wrap{width:min(100%,490px,max(155px,calc((100dvh - 415px)*var(--cols)/var(--rows))))}
+}

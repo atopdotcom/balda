@@ -1,5 +1,5 @@
-const NAME='balda-cache-v11';
-const FILES=['./','./index.html','./style.css?v=11','./engine.js?v=11','./app.js?v=11','./dictionary.js?v=11','./adjectives.js?v=11','./adverbs.js?v=11','./manifest.webmanifest','./icon-192.png','./icon-512.png','./dictionary-license.txt'];
+const NAME='balda-cache-v12';
+const FILES=['./','./index.html','./style.css?v=12','./engine.js?v=12','./app.js?v=12','./dictionary.js?v=12','./adjectives.js?v=12','./adverbs.js?v=12','./manifest.webmanifest','./icon-192.png','./icon-512.png','./dictionary-license.txt'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(NAME).then(c=>c.addAll(FILES.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('balda-cache-')&&k!==NAME).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
