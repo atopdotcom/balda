@@ -166,3 +166,9 @@ body:has(#game:not(.hidden)) main{width:min(1440px,100%)}
 
 #game .keyboard .key-enter{background-color:#e1f2e2;color:#237c36;border-color:#77b584;font-size:clamp(18px,calc(var(--key-side)*.78),43px);line-height:1;box-shadow:0 3px 0 #64a477,inset 0 1px 0 #fff}
 #game .keyboard .key-reset{background-color:#fde6e6;color:#c12323;border-color:#da9393;box-shadow:0 3px 0 #c27c7c,inset 0 1px 0 #fff}
+
+/* A prominent warning in the players' column never overlaps the board or the keyboard. */
+#game .invalid-word{display:flex;align-items:center;justify-content:center;gap:10px;padding:15px 9px;margin:7px 7px 3px;border:2px solid #b42318;border-radius:12px;background:#fff0ed;color:#a11e20;box-shadow:0 3px 0 #e6b7b2;font-size:clamp(18px,2.5vw,25px);line-height:1.15;text-align:center;animation:invalid-pop .18s ease-out}
+#game .invalid-word span{flex:0 0 28px;height:28px;display:grid;place-items:center;font-weight:900;color:#fff;background:#bd2b2b;border-radius:50%;font-size:21px}
+@keyframes invalid-pop{from{opacity:0;transform:translateY(-4px) scale(.96)}to{opacity:1;transform:none}}
+@media(max-width:700px){#game .invalid-word{padding:7px;margin:4px 6px 3px;font-size:20px}#game .invalid-word span{height:24px;flex-basis:24px;font-size:17px}}
