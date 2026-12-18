@@ -120,3 +120,25 @@
  #game:has(.board:not(.board-ended)){padding-bottom:210px}
  #game .board-wrap{width:min(100%,490px,max(155px,calc((100dvh - 415px)*var(--cols)/var(--rows))))}
 }
+
+/* Large, proportional letter keys: use the whole left column, not the board width. */
+body:has(#game:not(.hidden)) main{width:min(1440px,100%)}
+#game .game-controls{width:100%;max-width:none;container-type:inline-size}
+#game .keyboard{grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;margin:5px 0 8px}
+#game .keyboard button{min-height:clamp(44px,min(10.6cqi,9dvh),84px);font-size:clamp(25px,5.6cqi,42px);border-radius:9px;font-weight:850}
+#game .keyboard button:disabled{opacity:.65}
+@media(min-width:701px){
+ #game .game-layout{grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:18px}
+ #game .board-wrap{width:min(100%,650px,max(180px,calc((100dvh - 385px)*var(--cols)/var(--rows))))}
+}
+@media(min-width:701px) and (max-height:690px){
+ #game .keyboard button{min-height:clamp(40px,min(10cqi,8dvh),56px);font-size:clamp(24px,5.3cqi,35px)}
+ #game .board-wrap{width:min(100%,550px,max(155px,calc((100dvh - 300px)*var(--cols)/var(--rows))))}
+}
+@media(max-width:700px){
+ #game .game-controls{width:100%;max-width:none;padding-left:7px;padding-right:7px}
+ #game .keyboard{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+ #game .keyboard button{min-height:clamp(43px,min(12.9cqi,6.7dvh),70px);font-size:clamp(25px,7.4cqi,36px)}
+ #game .board-wrap{width:min(100%,490px,max(145px,calc((100dvh - 470px)*var(--cols)/var(--rows))))}
+ #game:has(.board:not(.board-ended)){padding-bottom:clamp(260px,36dvh,390px)}
+}
