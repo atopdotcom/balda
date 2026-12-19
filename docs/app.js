@@ -113,7 +113,7 @@ function announceTurn(){playCue([660,880])}
 function announceWarning(){unlockAudio();playCue([330,220],'triangle',.24)}
 function reset(){pending=null;queuedLetter='';path=[];drag=false;dragId=null;if(g)delete g.draft;setMsg()}
 function saveDraft(){if(!g||g.status!=='active')return;g.draft={pending:pending?{...pending}:null,queuedLetter,path:[...path]};g.checkpointMs=E.timeLeft(g);store.active=g;save()}
-function restoreDraft(){const d=g?.draft;pending=d?.pending&&Number.isInteger(d.pending.index)&&E.available(g,d.pending.index)&&(!d.pending.letter||alphabet.includes(d.pending.letter))?{...d.pending}:null;queuedLetter=alphabet.includes(d?.queuedLetter)?d.queuedLetter:'';path=pending&&Array.isArray(d.path)?d.path.filter(i=>Number.isInteger(i)&&i>=0&&i<g.board.length):[];drag=false;dragId=null}
+function restoreDraft(){const d=g?.draft;pending=d?.pending&&Number.isInteger(d.pending.index)&&E.available(g,d.pending.index)&&(!d.pending.letter||alphabet.includes(d.pending.letter))?{...d.pending}:null;queuedLetter=alphabet.includes(d?.queuedLetter)?d.queuedLetter:'';path=Array.isArray(d?.path)?d.path.filter(i=>Number.isInteger(i)&&i>=0&&i<g.board.length&&(g.board[i]||pending?.index===i)):[];drag=false;dragId=null}
 function suspendGame(){if(g?.status!=='active')return;clearModal();E.pause(g);saveDraft()}
 function update(){if(g?.status==='active'){store.active=g;g.checkpointMs=E.timeLeft(g);save();renderGame();if(g.waiting)announceTurn()}else finish()}
 function finish(){clearModal();reset();if(g&&!store.history.some(x=>x.id===g.id))store.history.unshift(g);store.active=null;save();if(currentView==='play')renderGame();else if(currentView==='stats')renderStats();else if(currentView==='history')renderHistory()}
@@ -184,28 +184,39 @@ function syncKeyboardSize(){
 }
 
 function renderSelection(){
- $('instruction').textContent=g.waiting?'':!pending?(queuedLetter?'Выберите клетку для буквы '+queuedLetter+'.':'Выберите клетку или букву.'):!pending.letter?'Выберите букву.':'Соедините буквы в слово.';
+ $('instruction').textContent=g.waiting?'':!pending&&path.length?'Включите в слово одну пустую клетку.':!pending?(queuedLetter?'Выберите клетку для буквы '+queuedLetter+'.':'Выберите клетку или букву.'):!pending.letter?'Выберите букву.':'Соедините буквы в слово.';
  $('keyboard').querySelectorAll('[data-letter]').forEach(b=>{const chosen=(pending?.letter||queuedLetter)===b.dataset.letter;b.classList.toggle('key-chosen',chosen);b.setAttribute('aria-pressed',String(chosen));b.disabled=!playable()});
  $('submit').disabled=!playable()||Boolean(E.validate(g,pending,path));$('cancel').disabled=!playable();$('skip').disabled=$('resign').disabled=$('end-game').disabled=!manageable();
 }
 function renderPath(){renderBoard($('board'),g,g.board,pending,path,playable());renderSelection();saveDraft()}
 function select(i){if(!playable())return;if(E.expire(g)){reset();update();return}setMsg();
- if(!pending||!pending.letter){if(!g.board[i]&&E.available(g,i)){pending={index:i,letter:queuedLetter};queuedLetter='';path=[];renderPath()}return}
- if(!g.board[i]&&i!==pending.index){if(E.available(g,i)&&!path.length){pending.index=i;renderPath()}return}
- if(path.length&&path[path.length-1]===i)return;
- if(path.length>1&&path[path.length-2]===i){path.pop();renderPath();return}
+ if(!path.length&&!g.board[i]&&pending?.index!==i){
+  if(!E.available(g,i))return;
+  pending={index:i,letter:pending?.letter||queuedLetter};queuedLetter='';renderPath();return
+ }
+ // A blank tapped before typing is a placement. Tracing out of it starts a word.
+ if(!path.length&&pending&&!pending.letter&&pending.index!==i){
+  if(!E.adj(pending.index,i,g.w,g.diag))return;
+  path.push(pending.index)
+ }
+ if(path.length>1&&path[path.length-2]===i){popCell();renderPath();return}
  if(path.includes(i)||path.length&&!E.adj(path[path.length-1],i,g.w,g.diag))return;
+ if(!g.board[i]&&pending?.index!==i){
+  if(pending||!E.available(g,i))return;
+  pending={index:i,letter:queuedLetter};queuedLetter=''
+ }
  path.push(i);renderPath()
 }
 const boardEl=$('board');let lastBoardPointer=-Infinity;
 boardEl.addEventListener('pointerdown',e=>{let b=e.target.closest('.cell');if(!b||!playable()||e.button!==0||e.isPrimary===false)return;e.preventDefault();lastBoardPointer=performance.now();select(+b.dataset.i);if(!playable())return;drag=true;dragId=e.pointerId;try{boardEl.setPointerCapture?.(e.pointerId)}catch{}});
-boardEl.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==dragId||!pending?.letter)return;let b=document.elementFromPoint(e.clientX,e.clientY)?.closest('.cell');if(b&&boardEl.contains(b))select(+b.dataset.i)});
+boardEl.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==dragId||!playable())return;let b=document.elementFromPoint(e.clientX,e.clientY)?.closest('.cell');if(b&&boardEl.contains(b))select(+b.dataset.i)});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])boardEl.addEventListener(type,e=>{if(e.pointerId===dragId){drag=false;dragId=null;lastBoardPointer=performance.now()}});
 boardEl.addEventListener('click',e=>{if(e.detail===0&&performance.now()-lastBoardPointer>300){let b=e.target.closest('.cell');if(b)select(+b.dataset.i)}});
 $('keyboard').insertAdjacentHTML('afterbegin',alphabet.map(l=>'<button type="button" data-letter="'+l+'" aria-pressed="false">'+l+'</button>').join(''));
 $('keyboard').onclick=e=>{let b=e.target.closest('[data-letter]');if(b)chooseLetter(b.dataset.letter)};
-function chooseLetter(l){if(!playable()||!alphabet.includes(l))return;if(E.expire(g)){reset();update();return}setMsg();if(pending){if(pending.letter!==l){pending.letter=l;path=[]}}else queuedLetter=l;renderPath()}
-function eraseLast(){if(path.length)path.pop();else if(pending?.letter)pending.letter='';else if(pending)pending=null;else queuedLetter='';setMsg();renderPath()}
+function chooseLetter(l){if(!playable()||!alphabet.includes(l))return;if(E.expire(g)){reset();update();return}setMsg();if(pending)pending.letter=l;else queuedLetter=l;renderPath()}
+function popCell(){if(path.pop()===pending?.index&&!pending.letter)pending=null}
+function eraseLast(){if(path.length)popCell();else if(pending?.letter)pending.letter='';else if(pending)pending=null;else queuedLetter='';setMsg();renderPath()}
 document.addEventListener('keydown',e=>{if(currentView!=='play'||!playable()||modal.open||$('definition-dialog').open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;let l=e.key.toUpperCase();if(alphabet.includes(l)){chooseLetter(l);e.preventDefault()}else if(e.key==='Backspace'){eraseLast();e.preventDefault()}else if(e.key==='Escape'){$('cancel').click();e.preventDefault()}else if(e.key==='Enter'&&!$('submit').disabled&&(!e.target.closest('button')||boardEl.contains(e.target)||e.target.closest('[data-letter]'))){$('submit').click();e.preventDefault()}});
 $('cancel').onclick=()=>{if(!playable())return;reset();renderPath()};
 function commit(){if(!playable())return;if(E.expire(g)){reset();update();return}let err=E.validate(g,pending,path);if(err){setMsg(err,true);return}let word=E.word(g,pending,path);err=E.commit(g,pending,path);if(err){setMsg(err,true);return}reset();update()}
