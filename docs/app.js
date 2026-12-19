@@ -234,7 +234,88 @@ $('import').onclick=()=>$('import-file').click();
 function validGame(x){return x&&typeof x.id==='string'&&Number.isInteger(x.w)&&x.w>=4&&x.w<=12&&Number.isInteger(x.h)&&x.h>=4&&x.h<=12&&Array.isArray(x.players)&&x.players.length===2&&x.players.every(n=>typeof n==='string')&&Array.isArray(x.board)&&x.board.length===x.w*x.h&&x.board.every(c=>typeof c==='string'&&/^[А-ЯЁ]?$/.test(c))&&Array.isArray(x.initial)&&x.initial.length===x.board.length&&x.initial.every(c=>typeof c==='string'&&/^[А-ЯЁ]?$/.test(c))&&Array.isArray(x.moves)&&x.moves.every(m=>m&&[0,1].includes(m.player)&&['word','skip','timeout','resign'].includes(m.type)&&(m.type!=='word'||(typeof m.word==='string'&&Number.isInteger(m.index)&&m.index>=0&&m.index<x.board.length&&Array.isArray(m.path)&&m.path.every(i=>Number.isInteger(i)&&i>=0&&i<x.board.length))))&&Array.isArray(x.scores)&&x.scores.length===2&&x.scores.every(Number.isFinite)&&Array.isArray(x.skips)&&x.skips.length===2&&x.skips.every(Number.isFinite)&&Array.isArray(x.used)&&x.used.every(w=>typeof w==='string')&&Array.isArray(x.remaining)&&x.remaining.length===2&&x.remaining.every(Number.isFinite)&&[0,1].includes(x.turn)&&['turn','game','none'].includes(x.mode)&&Number.isFinite(x.limit)&&typeof x.seed==='string'&&Number.isFinite(x.created)&&['active','done'].includes(x.status)&&(x.winner===null||[0,1].includes(x.winner))&&(x.deadline===null||Number.isFinite(x.deadline))}
 $('import-file').onchange=async e=>{let file=e.target.files[0];e.target.value='';if(!file)return;try{let data=JSON.parse(await file.text());if(data.version!==1||!Array.isArray(data.history)||!data.history.every(x=>validGame(x)&&x.status==='done')||data.active&&(!validGame(data.active)||data.active.status!=='active')||!Array.isArray(data.added)||!data.added.every(w=>typeof w==='string')||!Array.isArray(data.profiles)||!data.profiles.every(n=>typeof n==='string'))throw Error('Неверный формат файла');ask('Импорт истории','Завершённые партии объединятся без дубликатов. '+(store.active&&data.active?'Текущая незавершённая партия будет сохранена, импортированная пропущена.':''),'Импортировать',()=>{const map=new Map(store.history.map(x=>[x.id,x]));for(let x of data.history)if(!map.has(x.id))map.set(x.id,x);store.history=[...map.values()].sort((a,b)=>b.created-a.created);store.added=[...new Set([...store.added,...data.added])];store.profiles=[...new Set([...store.profiles,...data.profiles].map(canonicalName))];if(Array.isArray(data.hiddenProfiles))store.hiddenProfiles=[...new Set([...hiddenNames(),...data.hiddenProfiles.filter(n=>typeof n==='string').map(canonicalName)])];if(!store.active&&data.active&&!map.has(data.active.id)){store.active=data.active;g=data.active;E.restore(g);restoreDraft()}save();renderHistory();tick()},null)}catch(err){alert('Не удалось импортировать: '+err.message)}};
 $('adjectives').disabled=!ADJECTIVES.length;$('adverbs').disabled=!ADVERBS.length;updateDictionaryStatus();$('dictionary-info').textContent='OpenCorpora, редакция 417150 (через pymorphy3-dicts-ru). '+WORDS.length.toLocaleString('ru-RU')+' существительных, '+ADJECTIVES.length.toLocaleString('ru-RU')+' прилагательных и '+ADVERBS.length.toLocaleString('ru-RU')+' наречий. Существительные: именительный падеж единственного числа или только множественного числа. Полные прилагательные: именительный падеж, единственное число, все три рода. Имена собственные, сокращения и ошибочные формы исключены. Данные CC BY-SA 3.0. Словари могут содержать редкие слова и быть неполными.';$('start').disabled=!WORDS.length;
-if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js?v=21').then(async registration=>{const worker=registration.installing||registration.waiting;if(worker&&worker.state!=='activated'){await new Promise((resolve,reject)=>{const check=()=>{if(worker.state==='activated')resolve();else if(worker.state==='redundant')reject(Error('cache unavailable'))};worker.addEventListener('statechange',check);check()})}return navigator.serviceWorker.ready}).then(()=>{$('offline-status').textContent='Файлы игры сохранены для автономной работы.'}).catch(()=>{$('offline-status').textContent='Автономный режим пока не подтверждён.'})}else $('offline-status').textContent='Этот браузер не поддерживает автономную установку.';
+// Offline download is independent of saved games and game settings.
+const offline=BALDA_OFFLINE,offlineButton=$('offline-download'),offlineProgress=$('offline-progress');
+let offlineBusy=false,offlineRegistration=null;
+$('release-version').textContent=offline.label;
+function offlineStatus(text){$('offline-main-status').textContent=text;$('offline-status').textContent=text}
+function offlineProgressState(done,total){offlineProgress.classList.remove('hidden');offlineProgress.max=total;offlineProgress.value=done;offlineStatus('Загрузка игры: '+done+' из '+total+' файлов ('+Math.floor(done*100/total)+'%)')}
+async function localFileCount(){try{return await offline.count(await caches.open(offline.name))}catch(e){return 0}}
+function currentWorker(){return offlineRegistration?.active?.scriptURL?.includes('v='+offline.version)}
+async function waitActivation(reg){
+ const worker=reg.installing||reg.waiting;
+ if(worker&&worker.state!=='activated')await new Promise((resolve,reject)=>{
+  const check=()=>{if(worker.state==='activated')resolve();else if(worker.state==='redundant')reject(Error('Offline installation failed'))};
+  worker.addEventListener('statechange',check);check();
+ });
+ if(!currentWorker())throw Error('Current release is not installed');
+}
+async function registerOffline(){
+ if(!('serviceWorker'in navigator)||!('caches'in window))throw Error('Offline storage unavailable');
+ try{offlineRegistration=await navigator.serviceWorker.register('./sw.js?v='+offline.version)}catch(error){
+  offlineRegistration=await navigator.serviceWorker.getRegistration();
+  if(!currentWorker())throw error;
+ }
+ await waitActivation(offlineRegistration);
+ return offlineRegistration;
+}
+async function updateOfflineStatus(){
+ if(offlineBusy)return;
+ const done=await localFileCount();
+ if(offlineBusy)return;
+ if(done===offline.files.length&&currentWorker()){offlineProgress.classList.add('hidden');offlineStatus('✓ Все '+done+' файлов сохранены. Можно играть без интернета.')}
+ else if(done>0){offlineProgressState(done,offline.files.length)}
+ else offlineStatus('Автономная загрузка не завершена.');
+}
+let initialOffline=registerOffline().then(()=>true).catch(()=>false);
+initialOffline.then(async installed=>{if(installed)await updateOfflineStatus();else if(!offlineBusy){offlineProgress.classList.add('hidden');offlineStatus('Автономная загрузка не завершена. Нажми кнопку, чтобы повторить.')}});
+const offlinePoll=setInterval(()=>{if(!offlineBusy)updateOfflineStatus()},800);
+initialOffline.then(()=>clearInterval(offlinePoll));
+async function downloadOffline(){
+ if(offlineBusy)return;
+ offlineBusy=true;offlineButton.disabled=true;
+ const storage=navigator.storage;
+ if(storage&&typeof storage.persist==='function'){try{storage.persist().catch(()=>{})}catch(e){}}
+ let temp=null,progressTimer=null;
+ try{
+  offlineStatus('Проверка новой версии…');
+  let latest;
+  try{latest=await offline.serverVersion()}catch(e){
+   const saved=await localFileCount();
+   if(saved===offline.files.length&&currentWorker()){offlineStatus('✓ Все файлы сохранены. Обновления проверим при подключении к интернету.');return}
+   throw Error('No network connection');
+  }
+  if(latest!==offline.version){
+   try{sessionStorage.setItem('balda-offline-reload',latest)}catch(e){}
+   offlineStatus('Найдена новая версия. Открываем её…');
+   location.reload();return;
+  }
+  // If the initial install is still downloading, join it rather than
+  // creating a second simultaneous download of the same 25 MB bundle.
+  if(!currentWorker()){
+   progressTimer=setInterval(async()=>offlineProgressState(await localFileCount(),offline.files.length),350);
+   const installed=await initialOffline;
+   if(!installed||!currentWorker())await registerOffline();
+   clearInterval(progressTimer);progressTimer=null;
+  }else{
+   // Deliberate full refresh. Use a staging cache; the active offline copy
+   // is untouched unless all files have downloaded successfully.
+   temp='balda-download-'+offline.version+'-'+Date.now();
+   const staged=await caches.open(temp);
+   offlineProgressState(0,offline.files.length);
+   await offline.download(staged,{fresh:true,onProgress:offlineProgressState});
+   if(await offline.serverVersion()!==offline.version)throw Error('New release appeared during download');
+   await offline.copyBundle(staged,await caches.open(offline.name));
+  }
+  if(await localFileCount()!==offline.files.length||!currentWorker())throw Error('Offline verification failed');
+  offlineStatus('✓ Все '+offline.files.length+' файлов загружены и проверены. Можно играть без интернета.');
+  offlineProgress.max=offline.files.length;offlineProgress.value=offline.files.length;
+ }catch(e){const done=await localFileCount();offlineStatus(done===offline.files.length&&currentWorker()?'Не удалось обновить. Сохранённая версия готова к автономной работе.':'Не удалось завершить загрузку. Подключись к интернету и повтори.');console.warn('Offline download:',e)}
+ finally{if(progressTimer)clearInterval(progressTimer);if(temp)try{await caches.delete(temp)}catch(e){}offlineBusy=false;offlineButton.disabled=false;offlineProgress.classList.add('hidden')}
+}
+offlineButton.onclick=downloadOffline;
+try{const requested=sessionStorage.getItem('balda-offline-reload');if(requested===offline.version){sessionStorage.removeItem('balda-offline-reload');initialOffline.then(()=>{if(currentWorker())updateOfflineStatus();else downloadOffline()})}else if(requested){sessionStorage.removeItem('balda-offline-reload');offlineStatus('Обновление ещё не загрузилось. Нажми кнопку повторно.')}}catch(e){}
+
 if(g){E.restore(g);restoreDraft();save()}view('play');if(desktopFullscreen&&!isFullscreen())setFullscreenGate(true,fullscreenSupported()?'':'Этот браузер не поддерживает полноэкранный режим.');else syncFullscreen();
 if(typeof ResizeObserver!=='undefined'){const sizeObserver=new ResizeObserver(()=>syncKeyboardSize());sizeObserver.observe(document.querySelector('#game .game-main'));const controlsObserver=new ResizeObserver(()=>{const h=$('game-controls').getBoundingClientRect().height;if(h>0)$('game').style.setProperty('--controls-height',Math.ceil(h)+'px')});controlsObserver.observe($('game-controls'))}
 window.addEventListener('resize',()=>{syncKeyboardSize();for(const [c,chain] of [[$('board'),path],[$('replay-board'),replayGame?.moves[replayIndex-1]?.path||[]]]){c.querySelector('.trail')?.remove();if(c.getBoundingClientRect().width)drawTrail(c,chain)}});
