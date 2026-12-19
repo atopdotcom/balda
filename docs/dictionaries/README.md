@@ -20,7 +20,7 @@ const dictionary = new RussianDictionary();
 const results = await dictionary.lookup("красная");
 ```
 The constructor also accepts an explicit definitions directory URL and options
-`{version: "", cacheSize: 8}`. No Balda code, API key, or remote dictionary API is required.
+`{version: "", cacheSize: 8}`. No Balda code, API key, or remote dictionary API is required. The reader bundles fflate 0.8.2 (MIT license) as a fallback for browsers without native gzip decompression. The license is included in lookup.js.
 Source and licensing: `definitions/LICENSE.txt`.
 
 ## Game validation wordlists (OpenCorpora)
