@@ -5,7 +5,7 @@ Offline-first, buildless Russian word game for two local players. Deploy the con
 Rules: variable rectangular boards 4–12 cells per side, configurable diagonals, per-turn/chess/untimed modes, two cumulative passes lose, surrender, local history and replay. Nouns in nominative singular, including plural-only nouns; optional full adjectives in nominative singular of any gender and dictionary adverbs; invalid words reset the attempted move without affecting the board or score.
 
 Run engine tests: node tests/engine.test.cjs.
-Dictionary provenance and licence: docs/dictionary-license.txt.
+Dictionary provenance and licence: docs/dictionaries/dictionary-license.txt.
 
 ## GitHub Pages
 
@@ -14,3 +14,5 @@ In repository Settings → Pages select Deploy from a branch, branch main, folde
 History and statistics are device-local and are not included in this repository.
 
 Dictionary generation: install pymorphy3==2.0.6 and pymorphy3-dicts-ru==2.4.417150.4580142, then run python tools/build_optional_dictionaries.py.
+
+Reusable dictionaries and the full Russian Wiktionary glossary are in [docs/dictionaries](docs/dictionaries/README.md).

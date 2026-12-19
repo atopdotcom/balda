@@ -20,7 +20,7 @@ for p in m.iter_known_word_parses():
         continue
     if re.fullmatch('[а-яё]{2,36}', p.word):
         lists[tag.POS].add(p.word)
-root = Path(__file__).resolve().parents[1] / 'docs'
+root = Path(__file__).resolve().parents[1] / 'docs' / 'dictionaries'
 for pos, filename, var in [('NOUN','dictionary.js','BALDA_WORDS'),('ADJF','adjectives.js','BALDA_ADJECTIVES'),('ADVB','adverbs.js','BALDA_ADVERBS')]:
     words = sorted(lists[pos])
     (root / filename).write_text('window.'+var+'='+json.dumps(words,ensure_ascii=False,separators=(',',':'))+';\n', encoding='utf-8')

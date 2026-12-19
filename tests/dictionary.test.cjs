@@ -1,7 +1,7 @@
 const fs=require('node:fs'), path=require('node:path'), vm=require('node:vm'), assert=require('node:assert/strict');
 const docs=path.join(__dirname,'../docs');
 const context=vm.createContext({window:{},E:require('../docs/engine.js')});
-for(const name of ['dictionary','adjectives','adverbs'])vm.runInContext(fs.readFileSync(path.join(docs,name+'.js'),'utf8'),context);
+for(const name of ['dictionary','adjectives','adverbs'])vm.runInContext(fs.readFileSync(path.join(docs,'dictionaries',name+'.js'),'utf8'),context);
 const src=fs.readFileSync(path.join(docs,'app.js'),'utf8');
 vm.runInContext("const WORDS=window.BALDA_WORDS,ADJECTIVES=window.BALDA_ADJECTIVES,ADVERBS=window.BALDA_ADVERBS;"+src.slice(src.indexOf('const dictionarySets='),src.indexOf('function updateDictionaryStatus')),context);
 for(const [expr,expected] of [

@@ -1,0 +1,12 @@
+Russian Wiktionary explanatory definitions, all Russian-language articles in the source snapshot.
+Source: Russian Wiktionary contributors, https://ru.wiktionary.org/
+Wiktextract extraction: https://kaikki.org/ruwiktionary/rawdata.html
+Snapshot: 2026-12-02 dump, extracted 2026-12-18.
+Source text and derived glossary data: Creative Commons Attribution-ShareAlike 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+Changes: selected Russian-language articles without filtering by game rules,
+retained words, parts of speech and glosses (not complete article text),
+normalized lookup keys and whitespace; removed duplicate glosses;
+added adjective singular nominative form aliases; partitioned by hash and
+compressed as gzip JSON. Source article links are constructed from headwords.
+This dictionary is independent of the game validation wordlists.
