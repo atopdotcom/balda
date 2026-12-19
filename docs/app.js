@@ -17,9 +17,50 @@ function updateDictionaryStatus(){const o={adj:$('adjectives').checked,adv:$('ad
 $('adjectives').onchange=$('adverbs').onchange=updateDictionaryStatus;
 
 function setMsg(t='',bad=false){const invalid=t==='Такого слова нет.';$('invalid-word').classList.toggle('hidden',!invalid);$('message').textContent=invalid?'':t;$('message').className=bad?'error':'';if(invalid)announceWarning()}
-function enterFullscreen(){if(!document.fullscreenElement&&document.documentElement.requestFullscreen){try{document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}}
-function leaveFullscreen(){if(document.fullscreenElement&&document.exitFullscreen){try{document.exitFullscreen().catch(()=>{})}catch(e){}}}
-function view(v){if(currentView==='play'&&v!=='play')suspendGame();currentView=v;const inGame=v==='play'&&!!g;document.body.classList.toggle('game-screen',inGame);if(!inGame)leaveFullscreen();document.body.classList.toggle('exited',v==='exit');document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.view===v));if(v==='play'){if(g){$('game').classList.remove('hidden');renderGame()}else{$('setup').classList.remove('hidden');setProfiles()}}else{$(v).classList.remove('hidden');if(v==='history')renderHistory();if(v==='stats')renderStats()}}
+const desktopFullscreen=/Windows|Macintosh|Linux x86/i.test(navigator.userAgent)&&!/Android|Mobile|iPad|iPhone/i.test(navigator.userAgent);
+let keepFullscreen=false,fullscreenPending=false,fullscreenBypass=false;
+const fullscreenGate=$('fullscreen-gate');
+function isFullscreen(){return !!(document.fullscreenElement||document.webkitFullscreenElement)||matchMedia('(display-mode: fullscreen)').matches}
+function fullscreenSupported(){const el=document.documentElement;return !!(el.requestFullscreen||el.webkitRequestFullscreen)}
+function setFullscreenGate(show,message=''){
+ fullscreenGate.classList.toggle('hidden',!show);
+ for(const el of document.querySelectorAll('header,main,footer'))el.inert=show;
+ $('fullscreen-message').textContent=message;
+ $('fullscreen-window').classList.toggle('hidden',!message);
+ if(show&&!fullscreenPending)$('fullscreen-enter').focus();
+}
+function syncFullscreen(){document.body.classList.toggle('fullscreen-session',keepFullscreen||isFullscreen())}
+async function enterFullscreen(){
+ if(fullscreenBypass||fullscreenPending)return;
+ if(isFullscreen()){keepFullscreen=true;setFullscreenGate(false);syncFullscreen();return}
+ const el=document.documentElement,request=el.requestFullscreen||el.webkitRequestFullscreen;
+ if(!request){if(desktopFullscreen)setFullscreenGate(true,'Этот браузер не поддерживает полноэкранный режим.');return}
+ fullscreenPending=true;
+ try{
+  await request.call(el);keepFullscreen=true;setFullscreenGate(false);syncFullscreen();
+ }catch(e){
+  keepFullscreen=false;
+  if(desktopFullscreen)setFullscreenGate(true,'Не удалось включить полноэкранный режим. Попробуйте ещё раз.');
+ }finally{fullscreenPending=false;if(!fullscreenGate.classList.contains('hidden'))$('fullscreen-enter').focus()}
+}
+function leaveFullscreen(){
+ keepFullscreen=false;fullscreenBypass=false;setFullscreenGate(false);syncFullscreen();
+ const exit=document.exitFullscreen||document.webkitExitFullscreen;
+ if((document.fullscreenElement||document.webkitFullscreenElement)&&exit){try{Promise.resolve(exit.call(document)).catch(()=>{})}catch(e){}}
+}
+function handleFullscreenChange(){
+ if(isFullscreen()){keepFullscreen=true;setFullscreenGate(false)}
+ else if(keepFullscreen&&currentView!=='exit'){
+  if(g?.status==='active'){suspendGame();if($('definition-dialog').open)$('definition-dialog').close();renderGame()}
+  if(desktopFullscreen)setFullscreenGate(true,'Полноэкранный режим завершён. Нажмите, чтобы вернуться.');
+ }
+ syncFullscreen();
+}
+document.addEventListener('fullscreenchange',handleFullscreenChange);
+document.addEventListener('webkitfullscreenchange',handleFullscreenChange);
+$('fullscreen-enter').onclick=()=>enterFullscreen();
+$('fullscreen-window').onclick=()=>{fullscreenBypass=true;keepFullscreen=false;setFullscreenGate(false);syncFullscreen()};
+function view(v){if(currentView==='play'&&v!=='play')suspendGame();currentView=v;const inGame=v==='play'&&!!g;document.body.classList.toggle('game-screen',inGame);if(v==='exit')leaveFullscreen();document.body.classList.toggle('exited',v==='exit');document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.view===v));if(v==='play'){if(g){$('game').classList.remove('hidden');renderGame()}else{$('setup').classList.remove('hidden');setProfiles()}}else{$(v).classList.remove('hidden');if(v==='history')renderHistory();if(v==='stats')renderStats()}}
 document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>view(b.dataset.view));
 function syncPresets(){document.querySelectorAll('[data-size]').forEach(b=>b.classList.toggle('chosen',+$('width').value===+b.dataset.size&&+$('height').value===+b.dataset.size))}
 document.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{$('width').value=$('height').value=b.dataset.size;syncPresets()});$('width').oninput=$('height').oninput=syncPresets;
@@ -65,7 +106,7 @@ function quitGame(){
  view('exit');
  try{window.close()}catch(e){}
 }
-$('game-close').onclick=quitGame;$('result-exit').onclick=quitGame;$('quit').onclick=quitGame;$('reopen').onclick=()=>{g=store.active;restoreDraft();view('play');if(g)enterFullscreen()};
+$('fullscreen-close').onclick=quitGame;$('game-close').onclick=quitGame;$('result-exit').onclick=quitGame;$('quit').onclick=quitGame;$('reopen').onclick=()=>{g=store.active;restoreDraft();view('play');enterFullscreen()};
 
 function renderBoard(container,game,board,pend,chain,interactive=false){
  container.style.setProperty('--cols',game.w);container.style.setProperty('--rows',game.h);if(container.id==='board'){$('board-wrap').style.setProperty('--cols',game.w);$('board-wrap').style.setProperty('--rows',game.h)}
@@ -167,7 +208,7 @@ $('import').onclick=()=>$('import-file').click();
 function validGame(x){return x&&typeof x.id==='string'&&Number.isInteger(x.w)&&x.w>=4&&x.w<=12&&Number.isInteger(x.h)&&x.h>=4&&x.h<=12&&Array.isArray(x.players)&&x.players.length===2&&x.players.every(n=>typeof n==='string')&&Array.isArray(x.board)&&x.board.length===x.w*x.h&&x.board.every(c=>typeof c==='string'&&/^[А-ЯЁ]?$/.test(c))&&Array.isArray(x.initial)&&x.initial.length===x.board.length&&x.initial.every(c=>typeof c==='string'&&/^[А-ЯЁ]?$/.test(c))&&Array.isArray(x.moves)&&x.moves.every(m=>m&&[0,1].includes(m.player)&&['word','skip','timeout','resign'].includes(m.type)&&(m.type!=='word'||(typeof m.word==='string'&&Number.isInteger(m.index)&&m.index>=0&&m.index<x.board.length&&Array.isArray(m.path)&&m.path.every(i=>Number.isInteger(i)&&i>=0&&i<x.board.length))))&&Array.isArray(x.scores)&&x.scores.length===2&&x.scores.every(Number.isFinite)&&Array.isArray(x.skips)&&x.skips.length===2&&x.skips.every(Number.isFinite)&&Array.isArray(x.used)&&x.used.every(w=>typeof w==='string')&&Array.isArray(x.remaining)&&x.remaining.length===2&&x.remaining.every(Number.isFinite)&&[0,1].includes(x.turn)&&['turn','game','none'].includes(x.mode)&&Number.isFinite(x.limit)&&typeof x.seed==='string'&&Number.isFinite(x.created)&&['active','done'].includes(x.status)&&(x.winner===null||[0,1].includes(x.winner))&&(x.deadline===null||Number.isFinite(x.deadline))}
 $('import-file').onchange=async e=>{let file=e.target.files[0];e.target.value='';if(!file)return;try{let data=JSON.parse(await file.text());if(data.version!==1||!Array.isArray(data.history)||!data.history.every(x=>validGame(x)&&x.status==='done')||data.active&&(!validGame(data.active)||data.active.status!=='active')||!Array.isArray(data.added)||!data.added.every(w=>typeof w==='string')||!Array.isArray(data.profiles)||!data.profiles.every(n=>typeof n==='string'))throw Error('Неверный формат файла');ask('Импорт истории','Завершённые партии объединятся без дубликатов. '+(store.active&&data.active?'Текущая незавершённая партия будет сохранена, импортированная пропущена.':''),'Импортировать',()=>{const map=new Map(store.history.map(x=>[x.id,x]));for(let x of data.history)if(!map.has(x.id))map.set(x.id,x);store.history=[...map.values()].sort((a,b)=>b.created-a.created);store.added=[...new Set([...store.added,...data.added])];store.profiles=[...new Set([...store.profiles,...data.profiles].map(canonicalName))];if(Array.isArray(data.hiddenProfiles))store.hiddenProfiles=[...new Set([...hiddenNames(),...data.hiddenProfiles.filter(n=>typeof n==='string').map(canonicalName)])];if(!store.active&&data.active&&!map.has(data.active.id)){store.active=data.active;g=data.active;E.restore(g);restoreDraft()}save();renderHistory();tick()},null)}catch(err){alert('Не удалось импортировать: '+err.message)}};
 $('adjectives').disabled=!ADJECTIVES.length;$('adverbs').disabled=!ADVERBS.length;updateDictionaryStatus();$('dictionary-info').textContent='OpenCorpora, редакция 417150 (через pymorphy3-dicts-ru). '+WORDS.length.toLocaleString('ru-RU')+' существительных, '+ADJECTIVES.length.toLocaleString('ru-RU')+' прилагательных и '+ADVERBS.length.toLocaleString('ru-RU')+' наречий. Существительные: именительный падеж единственного числа или только множественного числа. Полные прилагательные: именительный падеж, единственное число, все три рода. Имена собственные, сокращения и ошибочные формы исключены. Данные CC BY-SA 3.0. Словари могут содержать редкие слова и быть неполными.';$('start').disabled=!WORDS.length;
-if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js?v=18').then(async registration=>{const worker=registration.installing||registration.waiting;if(worker&&worker.state!=='activated'){await new Promise((resolve,reject)=>{const check=()=>{if(worker.state==='activated')resolve();else if(worker.state==='redundant')reject(Error('cache unavailable'))};worker.addEventListener('statechange',check);check()})}return navigator.serviceWorker.ready}).then(()=>{$('offline-status').textContent='Файлы игры сохранены для автономной работы.'}).catch(()=>{$('offline-status').textContent='Автономный режим пока не подтверждён.'})}else $('offline-status').textContent='Этот браузер не поддерживает автономную установку.';
-if(g){E.restore(g);restoreDraft();save()}view('play');
+if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js?v=19').then(async registration=>{const worker=registration.installing||registration.waiting;if(worker&&worker.state!=='activated'){await new Promise((resolve,reject)=>{const check=()=>{if(worker.state==='activated')resolve();else if(worker.state==='redundant')reject(Error('cache unavailable'))};worker.addEventListener('statechange',check);check()})}return navigator.serviceWorker.ready}).then(()=>{$('offline-status').textContent='Файлы игры сохранены для автономной работы.'}).catch(()=>{$('offline-status').textContent='Автономный режим пока не подтверждён.'})}else $('offline-status').textContent='Этот браузер не поддерживает автономную установку.';
+if(g){E.restore(g);restoreDraft();save()}view('play');if(desktopFullscreen&&!isFullscreen())setFullscreenGate(true,fullscreenSupported()?'':'Этот браузер не поддерживает полноэкранный режим.');else syncFullscreen();
 if(typeof ResizeObserver!=='undefined'){const sizeObserver=new ResizeObserver(()=>syncKeyboardSize());sizeObserver.observe($('board'));const controlsObserver=new ResizeObserver(()=>{const h=$('game-controls').getBoundingClientRect().height;if(h>0)$('game').style.setProperty('--controls-height',Math.ceil(h)+'px')});controlsObserver.observe($('game-controls'))}
 window.addEventListener('resize',()=>{syncKeyboardSize();for(const [c,chain] of [[$('board'),path],[$('replay-board'),replayGame?.moves[replayIndex-1]?.path||[]]]){c.querySelector('.trail')?.remove();if(c.getBoundingClientRect().width)drawTrail(c,chain)}});

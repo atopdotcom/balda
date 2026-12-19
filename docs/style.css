@@ -227,3 +227,19 @@ body.game-screen:has(#game:not(.hidden)) main{width:100%;max-width:none}
  #game .game-layout{grid-template-columns:minmax(0,1fr) minmax(230px,37%);grid-template-areas:none}
  #game .game-side,#game .game-main{grid-area:auto}
 }
+
+/* Desktop launch gate uses a real system fullscreen request from a user click. */
+.fullscreen-gate{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:24px;background:#172b24;color:#f4f8f0;overflow:auto}
+.fullscreen-card{display:flex;flex-direction:column;align-items:center;justify-content:center;width:min(100%,400px);gap:15px;text-align:center}
+.fullscreen-card .logo{width:76px;height:76px;font-size:48px}
+.fullscreen-card h2{font-size:38px;margin:0}
+#fullscreen-enter{width:100%;font-size:22px;min-height:65px}
+#fullscreen-message{margin:0;font-size:16px}
+#fullscreen-message:empty{display:none}
+#fullscreen-window{width:100%;min-height:43px}
+#fullscreen-close{display:none;position:fixed;top:max(5px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:40;width:38px;height:38px;min-height:0;padding:0;line-height:1;font-size:30px;color:#a12a29;border-color:#d9a5a5}
+body.fullscreen-session:not(.game-screen):not(.exited) #fullscreen-close{display:block}
+body.fullscreen-session:not(.game-screen):not(.exited) header{padding-right:58px}
+body.fullscreen-session #quit{display:none}
+:root:fullscreen{width:100%;height:100%;background:#f3f5ef}
+:root:-webkit-full-screen{width:100%;height:100%;background:#f3f5ef}
