@@ -243,3 +243,23 @@ body.fullscreen-session:not(.game-screen):not(.exited) header{padding-right:58px
 body.fullscreen-session #quit{display:none}
 :root:fullscreen{width:100%;height:100%;background:#f3f5ef}
 :root:-webkit-full-screen{width:100%;height:100%;background:#f3f5ef}
+
+/* Pixel-measured game sizing works without modern Safari container units or aspect-ratio. */
+body.game-screen{height:100%;height:100dvh}
+body.game-screen main{top:0;right:0;bottom:0;left:0;height:100%;height:100dvh}
+body.game-screen #game{top:0;right:0;bottom:0;left:0;padding:40px 8px 8px!important;padding:max(40px,calc(env(safe-area-inset-top) + 38px)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important}
+#game .game-layout{grid-template-rows:minmax(0,1fr)}
+#game .game-main,#game .board,#game .game-controls{container-type:normal}
+#game .board-wrap{width:var(--measured-board-width, 80%);max-width:100%;flex-shrink:0}
+#game .game-main:has(.board-ended) .board-wrap{width:var(--measured-board-width,80%);max-width:100%;flex-shrink:0}
+#game .board{grid-auto-rows:var(--measured-cell-size,40px)}
+#game .board .cell{height:var(--measured-cell-size,40px);font-size:var(--measured-board-font,24px);aspect-ratio:auto}
+#game .turn-cover{top:0;right:0;bottom:0;left:0}
+#game .game-controls{top:auto;right:auto;bottom:auto;left:auto;--key-side:var(--measured-key-size,32px);--keyboard-width:var(--measured-keyboard-width, 100%)}
+#game .keyboard{width:var(--measured-keyboard-width,100%);max-width:100%;grid-template-columns:repeat(9,minmax(0,1fr));grid-auto-rows:var(--measured-key-size,32px);gap:5px}
+#game .keyboard button{height:var(--measured-key-size,32px);max-height:var(--measured-key-size,32px);min-height:0;aspect-ratio:auto;font-size:var(--measured-key-font,20px)}
+#game .keyboard .key-enter,#game .keyboard .key-reset{font-size:var(--measured-action-font,24px)}
+#game .game-main .instruction,#game #message{flex-shrink:0}
+@media(max-width:700px) and (orientation:portrait){
+ #game .game-layout{grid-template-rows:minmax(0,34%) minmax(0,1fr)}
+}
