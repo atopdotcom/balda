@@ -1,8 +1,8 @@
 /* Shared offline release manifest, used by the page and service worker. */
 (function(root){
  'use strict';
- const version='20261219-1448',label='2026.12.19 14:48',name='balda-cache-'+version;
- const files=['./','./index.html','./style.css?v='+version,'./engine.js?v=18','./app.js?v='+version,'./offline.js?v='+version,'./dictionaries/dictionary.js?v=18','./dictionaries/adjectives.js?v=18','./dictionaries/adverbs.js?v=18','./manifest.webmanifest','./icon-192.png','./icon-512.png','./dictionaries/dictionary-license.txt','./dictionaries/lookup.js?v=21','./dictionaries/definitions/LICENSE.txt','./dictionaries/definitions/manifest.json',...Array.from({length:64},(_,i)=>'./dictionaries/definitions/'+String(i).padStart(2,'0')+'.json.gz?v=18')];
+ const version='20261219-1457',label='2026.12.19 14:57',name='balda-cache-'+version;
+ const files=['./','./index.html','./style.css?v='+version,'./engine.js?v=20261219-1457','./app.js?v='+version,'./offline.js?v='+version,'./dictionaries/dictionary.js?v=18','./dictionaries/adjectives.js?v=18','./dictionaries/adverbs.js?v=18','./manifest.webmanifest','./icon-192.png','./icon-512.png','./dictionaries/dictionary-license.txt','./dictionaries/lookup.js?v=21','./dictionaries/definitions/LICENSE.txt','./dictionaries/definitions/manifest.json',...Array.from({length:64},(_,i)=>'./dictionaries/definitions/'+String(i).padStart(2,'0')+'.json.gz?v=18')];
  const canonical=file=>new URL(file,root.location.href).href;
  async function count(cache){const entries=await Promise.all(files.map(file=>cache.match(canonical(file))));return entries.filter(r=>r&&r.ok).length}
  async function download(cache,{onProgress=()=>{},fresh=false}={}){

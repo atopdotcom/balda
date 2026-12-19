@@ -13,3 +13,8 @@ g=E.make({...base,w:4,h:6,diag:false,mode:'none'},'рыба',0,()=>.99);assert.e
 g=make(base,0);E.start(g,5000);E.pause(g,17500);assert.equal(g.pausedMs,47500);assert.equal(g.deadline,null);assert(!E.expire(g,1000000));E.start(g,1000000);assert.equal(g.deadline,1047500);g.checkpointMs=40000;E.restore(g,2000000);assert.equal(g.pausedMs,40000);assert(g.waiting);E.start(g,3000000);assert.equal(g.deadline,3040000);
 console.log('Engine, random first player, handoff, pause and restoration tests passed');
 const sample=['рыба','окно','книга','кошка','ракета'];assert.equal(E.chooseSeed(sample,5,()=>0),'книга');assert.equal(E.chooseSeed(sample,5,()=>0.9999),'кошка');assert.equal(E.chooseSeed(sample,12,()=>0),'');console.log('Random starting word tests passed');
+g=make();E.skip(g,'Пропуск',2000);assert.equal(g.skips[0],1);assert(g.waiting);assert.equal(g.turn,1);E.skip(g,'Пропуск',3000);E.skip(g,'Пропуск',4000);assert.equal(g.status,'done');assert.equal(g.winner,1);
+g=make();E.resign(g,2000);assert.equal(g.status,'done');assert.equal(g.winner,1);
+g=make();g.scores=[5,7];E.endByScore(g,2000);assert.equal(g.status,'done');assert.equal(g.winner,1);assert.equal(g.deadline,null);
+g=make();E.endByScore(g,2000);assert.equal(g.winner,null);assert.equal(g.status,'done');
+console.log('Waiting-stage skip/resign and manual score-based finish passed');
