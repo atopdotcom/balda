@@ -53,7 +53,7 @@ function allowedWords(o={}){return [...new Set(allowedKeys(o).flatMap(key=>dicti
 function updateDictionaryStatus(){const o={adj:$('adjectives').checked,adv:$('adverbs').checked};$('dictionary-status').textContent=allowedWords(o).length.toLocaleString('ru-RU')+' доступных слов'}
 $('adjectives').onchange=$('adverbs').onchange=updateDictionaryStatus;
 
-function setMsg(t='',bad=false){const invalid=t==='Такого слова нет.';$('invalid-word').classList.toggle('hidden',!invalid);$('message').textContent=invalid?'':t;$('message').className=bad?'error':'';if(invalid)announceWarning()}
+function setMsg(t='',bad=false){const invalid=t==='Такого слова нет.';$('invalid-word').classList.toggle('hidden',!invalid);$('message').textContent=invalid?'':t;$('message').className=bad?'error':'';if(invalid){$('bad-word').textContent=E.word(g,pending,path);announceWarning()}}
 const desktopFullscreen=/Windows|Macintosh|Linux x86/i.test(navigator.userAgent)&&!/Android|Mobile|iPad|iPhone/i.test(navigator.userAgent);
 let keepFullscreen=false,fullscreenPending=false,fullscreenBypass=false;
 const fullscreenGate=$('fullscreen-gate');
@@ -97,7 +97,7 @@ document.addEventListener('fullscreenchange',handleFullscreenChange);
 document.addEventListener('webkitfullscreenchange',handleFullscreenChange);
 $('fullscreen-enter').onclick=()=>enterFullscreen();
 $('fullscreen-window').onclick=()=>{fullscreenBypass=true;keepFullscreen=false;setFullscreenGate(false);syncFullscreen()};
-function view(v){if(currentView==='play'&&v!=='play')suspendGame();currentView=v;const inGame=v==='play'&&!!g;document.body.classList.toggle('game-screen',inGame);if(v==='exit')leaveFullscreen();document.body.classList.toggle('exited',v==='exit');document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.view===v));if(v==='play'){if(g){$('game').classList.remove('hidden');renderGame()}else{$('setup').classList.remove('hidden');setProfiles()}}else{$(v).classList.remove('hidden');if(v==='history')renderHistory();if(v==='stats')renderStats()}}
+function view(v){if(currentView==='play'&&v!=='play')suspendGame();currentView=v;const inGame=v==='play'&&!!g;document.body.classList.toggle('game-screen',inGame);if(v==='exit')leaveFullscreen();document.body.classList.toggle('exited',v==='exit');document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.view===v));if(v==='play'){if(g){$('game').classList.remove('hidden');renderGame()}else{$('setup').classList.remove('hidden');setProfiles();if(!$('seed').value)shuffleSeed()}}else{$(v).classList.remove('hidden');if(v==='history')renderHistory();if(v==='stats')renderStats()}}
 document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>view(b.dataset.view));
 const fields=['p1','p2','width','height','layout','mode','minutes','seconds','adjectives','adverbs','diagonal','yo','min'];
 function remember(){
@@ -110,8 +110,18 @@ function loadSettings(){
  $('time-fields').classList.toggle('hidden',$('mode').value==='none');syncPresets();updateDictionaryStatus()
 }
 $('setup-form').addEventListener('change',remember);
+let suggested='';
+function shuffleSeed(){
+ const w=+$('width').value,old=$('seed').value.trim().toLowerCase();
+ const pool=allowedWords({adj:$('adjectives').checked,adv:$('adverbs').checked}).filter(x=>x.length===w&&x!==old);
+ suggested=pool.length?pool[Math.floor(Math.random()*pool.length)]:'';$('seed').value=suggested;
+ $('setup-error').textContent=''
+}
+$('shuffle').onclick=shuffleSeed;
+$('seed').onfocus=()=>$('seed').select();
+for(const id of ['width','adjectives','adverbs'])$(id).addEventListener('change',()=>{if(id==='width'||$('seed').value===suggested)shuffleSeed()});
 function syncPresets(){document.querySelectorAll('[data-size]').forEach(b=>b.classList.toggle('chosen',+$('width').value===+b.dataset.size&&+$('height').value===+b.dataset.size))}
-document.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{$('width').value=$('height').value=b.dataset.size;syncPresets();remember()});$('width').oninput=$('height').oninput=syncPresets;
+document.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{$('width').value=$('height').value=b.dataset.size;syncPresets();shuffleSeed();remember()});$('width').oninput=$('height').oninput=syncPresets;
 $('mode').onchange=()=>{$('time-fields').classList.toggle('hidden',$('mode').value==='none');if($('mode').value==='game'){$('minutes').value=10;$('seconds').value=0}else if($('mode').value==='turn'){$('minutes').value=1;$('seconds').value=0}};
 $('setup-form').onsubmit=ev=>{ev.preventDefault();let names=[$('p1').value,$('p2').value].map(canonicalName),w=+$('width').value,h=+$('height').value,mode=$('mode').value,limit=+$('minutes').value*60+ +$('seconds').value,yo=$('yo').checked,adj=$('adjectives').checked,adv=$('adverbs').checked,seed=$('seed').value.trim().toLowerCase();const error=t=>$('setup-error').textContent=t;if(!names.every(Boolean)||names[0].toLowerCase()===names[1].toLowerCase())return error('Укажите два разных имени.');if(!Number.isInteger(w)||!Number.isInteger(h)||w<4||w>12||h<4||h>12)return error('Допустимый размер поля: от 4 до 12 клеток.');if(mode!=='none'&&(!Number.isInteger(limit)||limit<1))return error('Укажите положительное время.');if(!seed){seed=E.chooseSeed(allowedWords({adj,adv}),w)}if(!seed||!new RegExp('^[а-яё]{'+w+'}$','i').test(seed)||!wordKnown(seed,yo,{adj,adv}))return error('Начальное слово должно состоять из '+w+' букв и быть в словаре.');error('');remember();$('seed').value='';g=E.make({layout:$('layout').value,players:names,w,h,mode,limit,yo,adj,adv,diag:$('diagonal').checked,min:+$('min').value,custom:false},seed);store.active=g;store.profiles=[...new Set([...store.profiles,...names])];reset();save();unlockAudio();view('play');enterFullscreen();announceTurn()};
 const modal=$('modal');function ask(title,msg,yes,callback,token=g?.id){$('modal-title').textContent=title;$('modal-text').textContent=msg;$('modal-yes').textContent=yes;modalCallback=callback;modalGame=token;if(typeof modal.showModal!=='function'){modalCallback=null;if(window.confirm(title+'\n'+msg))callback();return}if(!modal.open)modal.showModal()}
@@ -122,9 +132,19 @@ function unlockAudio(){if(store.sound===false)return;try{const AC=window.AudioCo
 function playCue(notes,wave='sine',duration=.15){if(store.sound===false||!audioCtx||document.hidden||currentView!=='play')return;try{const play=()=>{if(store.sound===false||audioCtx.state!=='running'||document.hidden)return;const t=audioCtx.currentTime;for(const [j,f] of notes.entries()){const at=t+j*duration,o=audioCtx.createOscillator(),v=audioCtx.createGain();o.type=wave;o.frequency.value=f;v.gain.setValueAtTime(0,at);v.gain.linearRampToValueAtTime(wave==='sine'?.12:.09,at+.015);v.gain.exponentialRampToValueAtTime(.001,at+duration-.015);o.connect(v);v.connect(audioCtx.destination);o.start(at);o.stop(at+duration)}};if(audioCtx.state!=='running')audioCtx.resume().then(play).catch(()=>{});else play()}catch{}}
 function announceTurn(){playCue([660,880])}
 function announceWarning(){unlockAudio();playCue([330,220],'triangle',.24)}
-function reset(){pending=null;queuedLetter='';path=[];drag=false;dragId=null;if(g)delete g.draft;setMsg()}
+let past=[],future=[],lastDraft='';
+function snapshot(){return JSON.stringify({pending,queuedLetter,path})}
+function clearEdits(){past=[];future=[];lastDraft=snapshot()}
+function step(from,to){
+ if(!playable()||!from.length)return;
+ if(E.expire(g)){reset();update();return}
+ to.push(snapshot());lastDraft=from.pop();
+ ({pending,queuedLetter,path}=JSON.parse(lastDraft));setMsg();renderPath()
+}
+$('undo').onclick=()=>step(past,future);$('redo').onclick=()=>step(future,past);
+function reset(){pending=null;queuedLetter='';path=[];drag=false;dragId=null;if(g)delete g.draft;clearEdits();setMsg()}
 function saveDraft(){if(!g||g.status!=='active')return;g.draft={pending:pending?{...pending}:null,queuedLetter,path:[...path]};g.checkpointMs=E.timeLeft(g);store.active=g;save()}
-function restoreDraft(){const d=g?.draft;pending=d?.pending&&Number.isInteger(d.pending.index)&&E.available(g,d.pending.index)&&(!d.pending.letter||alphabet.includes(d.pending.letter))?{...d.pending}:null;queuedLetter=alphabet.includes(d?.queuedLetter)?d.queuedLetter:'';path=Array.isArray(d?.path)?d.path.filter(i=>Number.isInteger(i)&&i>=0&&i<g.board.length&&(g.board[i]||pending?.index===i)):[];drag=false;dragId=null}
+function restoreDraft(){const d=g?.draft;pending=d?.pending&&Number.isInteger(d.pending.index)&&E.available(g,d.pending.index)&&(!d.pending.letter||alphabet.includes(d.pending.letter))?{...d.pending}:null;queuedLetter=alphabet.includes(d?.queuedLetter)?d.queuedLetter:'';path=Array.isArray(d?.path)?d.path.filter(i=>Number.isInteger(i)&&i>=0&&i<g.board.length&&(g.board[i]||pending?.index===i)):[];drag=false;dragId=null;clearEdits()}
 function suspendGame(){if(g?.status!=='active')return;clearModal();E.pause(g);saveDraft()}
 function update(){if(g?.status==='active'){store.active=g;g.checkpointMs=E.timeLeft(g);save();renderGame();if(g.waiting)announceTurn()}else finish()}
 function finish(){clearModal();reset();if(g&&!store.history.some(x=>x.id===g.id))store.history.unshift(g);store.active=null;save();if(currentView==='play')renderGame();else if(currentView==='stats')renderStats();else if(currentView==='history')renderHistory()}
@@ -148,6 +168,7 @@ function renderClocks(){
  $('timer-fill').style.background=left<=10?'#ec6059':ratio<=.35?'#f5c34b':'#68c785'
 }
 function applyLayout(){
+ const grid=document.querySelector('#game .game-layout');if($('game-controls').parentElement!==grid)grid.appendChild($('game-controls'));
  const tall=g.layout==='tall'||(g.layout!=='wide'&&innerHeight>innerWidth);
  const root=$('game'),actions=$('game-management'),host=root.querySelector(tall?'.game-layout':'.moves');
  root.classList.toggle('tall',tall);root.classList.toggle('wide',!tall);
@@ -198,29 +219,35 @@ function syncKeyboardSize(){
  const px=(n)=>n+'px',gap=parseFloat(getComputedStyle(board).columnGap)||4,keyGap=5,cols=g.w,rows=g.h,done=g.status==='done';
  const boardPadding=done?8:0;
  const maxCell=Math.max(1,Math.floor((Math.min(width,750)-gap*(cols-1)-boardPadding)/cols));
- const maxKey=Math.max(1,Math.floor((width-8*keyGap)/9));
- const availableHeight=Math.max(1,height-(done?12:66));
- const needed=(cell)=>rows*cell+gap*(rows-1)+boardPadding+(done?0:4*Math.min(cell,maxKey)+3*keyGap);
- let low=1,high=maxCell;
- while(low<high){const mid=Math.ceil((low+high)/2);if(needed(mid)<=availableHeight)low=mid;else high=mid-1}
- const cell=low,key=Math.min(cell,maxKey),boardWidth=cols*cell+gap*(cols-1)+boardPadding;
+ const grid=main.parentElement,kcols=grid.clientWidth<600?10:13,krows=kcols===10?4:3;
+ const total=grid.clientHeight,vertical=$('game').classList.contains('tall');
+ const room=total-(vertical?Math.max(110,total*.23)+$('game-management').offsetHeight+12:7)-42;
+ const cap=Math.floor((grid.clientWidth-(kcols-1)*keyGap)/kcols);
+ const key=Math.max(1,Math.min(cap,maxCell,Math.floor((room-(rows-1)*gap-(krows-1)*keyGap)/(rows+krows)),Math.floor(room*.43/krows)));
+ controls.style.setProperty('--columns',kcols);controls.classList.toggle('compact',kcols===10);
+ controls.style.setProperty('--measured-key-size',px(key));
+ const cell=Math.max(1,Math.min(maxCell,Math.floor((main.clientHeight-gap*(rows-1)-boardPadding-4)/rows))),boardWidth=cols*cell+gap*(cols-1)+boardPadding;
  const put=(el,name,value)=>{if(el.style.getPropertyValue(name)!==value)el.style.setProperty(name,value)};
  put(wrap,'--measured-board-width',px(boardWidth));put(wrap,'width',px(boardWidth));
  put(wrap,'--measured-cell-size',px(cell));
  put(wrap,'--measured-board-font',px(Math.max(8,Math.min(64,Math.floor(cell*.63)))));
  put(controls,'--cell-size',px(cell));
  put(controls,'--measured-key-size',px(key));
- put(controls,'--measured-keyboard-width',px(key*9+keyGap*8));
+ put(controls,'--measured-keyboard-width',px(key*kcols+keyGap*(kcols-1)));
  put(controls,'--measured-key-font',px(Math.max(10,Math.min(42,Math.floor(key*.64)))));
  put(controls,'--measured-action-font',px(Math.max(12,Math.min(43,Math.floor(key*.78)))));
 }
 
 function renderSelection(){
+ $('undo').disabled=!playable()||!past.length;$('redo').disabled=!playable()||!future.length;
  $('instruction').textContent=g.waiting?'':!pending&&path.length?'Включите в слово одну пустую клетку.':!pending?(queuedLetter?'Выберите клетку для буквы '+queuedLetter+'.':'Выберите клетку или букву.'):!pending.letter?'Выберите букву.':'Соедините буквы в слово.';
  $('keyboard').querySelectorAll('[data-letter]').forEach(b=>{const chosen=(pending?.letter||queuedLetter)===b.dataset.letter;b.classList.toggle('key-chosen',chosen);b.setAttribute('aria-pressed',String(chosen));b.disabled=!playable()});
  $('submit').disabled=!playable()||Boolean(E.validate(g,pending,path));$('cancel').disabled=!playable();$('skip').disabled=$('resign').disabled=$('end-game').disabled=!manageable();
 }
-function renderPath(){renderBoard($('board'),g,g.board,pending,path,playable());renderSelection();saveDraft()}
+function renderPath(){
+ const current=snapshot();
+ if(current!==lastDraft){if(lastDraft)past.push(lastDraft);if(past.length>250)past.shift();future=[];lastDraft=current}
+ renderBoard($('board'),g,g.board,pending,path,playable());renderSelection();saveDraft()}
 function select(i){if(!playable())return;if(E.expire(g)){reset();update();return}setMsg();
  if(!path.length&&!g.board[i]&&pending?.index!==i){
   if(!E.available(g,i))return;
@@ -244,13 +271,13 @@ boardEl.addEventListener('pointerdown',e=>{let b=e.target.closest('.cell');if(!b
 boardEl.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==dragId||!playable())return;let b=document.elementFromPoint(e.clientX,e.clientY)?.closest('.cell');if(b&&boardEl.contains(b))select(+b.dataset.i)});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])boardEl.addEventListener(type,e=>{if(e.pointerId===dragId){drag=false;dragId=null;lastBoardPointer=performance.now()}});
 boardEl.addEventListener('click',e=>{if(e.detail===0&&performance.now()-lastBoardPointer>300){let b=e.target.closest('.cell');if(b)select(+b.dataset.i)}});
-$('keyboard').insertAdjacentHTML('afterbegin',alphabet.map(l=>'<button type="button" data-letter="'+l+'" aria-pressed="false">'+l+'</button>').join(''));
+$('keyboard').insertAdjacentHTML('afterbegin',alphabet.map(l=>'<button type="button" class="'+('АЕЁИОУЫЭЮЯ'.includes(l)?'vowel':'ЬЪ'.includes(l)?'sign':'consonant')+'" data-letter="'+l+'" aria-pressed="false">'+l+'</button>').join(''));
 $('keyboard').onclick=e=>{let b=e.target.closest('[data-letter]');if(b)chooseLetter(b.dataset.letter)};
 function chooseLetter(l){if(g?.yo&&l==='Ё')l='Е';if(!playable()||!alphabet.includes(l))return;if(E.expire(g)){reset();update();return}setMsg();if(pending)pending.letter=l;else queuedLetter=l;renderPath()}
 function popCell(){if(path.pop()===pending?.index&&!pending.letter)pending=null}
 function eraseLast(){if(path.length)popCell();else if(pending?.letter)pending.letter='';else if(pending)pending=null;else queuedLetter='';setMsg();renderPath()}
 document.addEventListener('keydown',e=>{if(currentView!=='play'||!playable()||modal.open||$('definition-dialog').open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;let l=e.key.toUpperCase();if(alphabet.includes(l)){chooseLetter(l);e.preventDefault()}else if(e.key==='Backspace'){eraseLast();e.preventDefault()}else if(e.key==='Escape'){$('cancel').click();e.preventDefault()}else if(e.key==='Enter'&&!$('submit').disabled&&(!e.target.closest('button')||boardEl.contains(e.target)||e.target.closest('[data-letter]'))){$('submit').click();e.preventDefault()}});
-$('cancel').onclick=()=>{if(!playable())return;reset();renderPath()};
+$('cancel').onclick=()=>{if(!playable())return;pending=null;queuedLetter='';path=[];setMsg();renderPath()};
 function commit(){if(!playable())return;if(E.expire(g)){reset();update();return}let err=E.validate(g,pending,path);if(err){setMsg(err,true);return}let word=E.word(g,pending,path);err=E.commit(g,pending,path);if(err){setMsg(err,true);return}reset();update()}
 $('submit').onclick=()=>{if(g?.status==='done'){g=null;reset();view('play');return}if(!playable())return;let err=E.validate(g,pending,path);if(err){reset();renderPath();return setMsg('Неправильное слово. '+err,true)}let word=E.word(g,pending,path);if(wordKnown(word,g.yo,g))commit();else setMsg('Такого слова нет.',true)};
 $('skip').onclick=()=>{if(!manageable())return;ask('Пропустить ход?',g.skips[g.turn]?'Это второй пропуск подряд. Вы проиграете партию.':'Ещё один пропуск подряд приведёт к поражению.','Пропустить',()=>{if(E.expire(g)){reset();update();return}E.skip(g);reset();update()})};

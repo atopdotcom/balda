@@ -289,3 +289,26 @@ body.game-screen #game{top:0;right:0;bottom:0;left:0;padding:40px 8px 8px!import
 #game.tall .sound-check{font-size:12px}
 #game.wide #game-management{display:block;padding:4px}
 @media(max-width:550px){#game.wide .secondary-actions{grid-template-columns:1fr}#game.wide .player-head{flex-direction:column}#game.wide .player .name{font-size:12px}#game.wide .clock{font-size:13px}#game.tall .sound-check{font-size:0}}
+.seed-row{display:flex;gap:8px;margin-top:7px}
+.seed-row input{margin:0;min-width:0;text-transform:uppercase;font-weight:750}
+.seed-row button{flex:none;padding:6px 10px}
+#game.wide .game-layout{grid-template-areas:"main moves" "keys keys";grid-template-rows:minmax(0,1fr) auto;gap:7px}
+#game.tall .game-layout{grid-template-areas:"moves" "main" "keys" "actions";grid-template-rows:minmax(110px,23%) minmax(0,1fr) auto auto}
+#game #game-controls{grid-area:keys;min-width:0;position:relative;top:auto;bottom:auto}
+#game #message:empty{display:none}
+#game #instruction{white-space:nowrap;font-size:clamp(11px,3vw,14px)}
+#game #keyboard{grid-template-columns:repeat(var(--columns),minmax(0,1fr));justify-items:stretch}
+#game #keyboard button{max-width:none;line-height:1}
+#game #keyboard .consonant{background:linear-gradient(#396753,#244936);color:white;border-color:#183f2e;box-shadow:0 3px #112f23,inset 0 1px #ffffff38}
+#game #keyboard .vowel{background:linear-gradient(#fffdf5,#f9e9bd);color:#473616;border-color:#d1bb83;box-shadow:0 3px #b8a474}
+#game #keyboard .sign{background:#e1e5e7;color:#34404b;box-shadow:0 3px #95a1a8}
+#game #keyboard .key-chosen{background:#ffda76;color:#352809;outline:3px solid #bf7316;outline-offset:-3px}
+#game #keyboard button:active:not(:disabled){transform:translateY(2px);box-shadow:none}
+#game #keyboard #submit,#game #keyboard #cancel{grid-column:span 2}
+#game #keyboard.folded #submit,#game .compact #keyboard #submit{grid-column:span 3}
+#game .compact #keyboard.folded #cancel{grid-column:span 3}
+#game #keyboard #undo,#game #keyboard #redo{background:#e3ebf6;color:#204872;font-size:var(--measured-action-font)}
+#game #keyboard button:disabled{opacity:.55}
+#game #bad-word{display:block;overflow-wrap:anywhere;font-size:1.15em}
+#game .moves{position:relative}
+#game #invalid-word{position:absolute;z-index:8;top:0;left:0;right:0;max-height:90%;overflow:auto;pointer-events:none}
