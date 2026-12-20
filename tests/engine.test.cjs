@@ -18,3 +18,5 @@ g=make();E.resign(g,2000);assert.equal(g.status,'done');assert.equal(g.winner,1)
 g=make();g.scores=[5,7];E.endByScore(g,2000);assert.equal(g.status,'done');assert.equal(g.winner,1);assert.equal(g.deadline,null);
 g=make();E.endByScore(g,2000);assert.equal(g.winner,null);assert.equal(g.status,'done');
 console.log('Waiting-stage skip/resign and manual score-based finish passed');
+g=make();E.skip(g,'Пропуск',2000);E.skip(g,'Пропуск',3000);E.start(g,5000);E.pause(g,7000);E.start(g,12000);assert.equal(E.commit(g,p,path,15000),'');assert.deepEqual(g.spent,[5000,0]);assert.deepEqual(g.skips,[0,1]);E.start(g,16000);E.expire(g,80000);assert.equal(g.winner,0);assert.deepEqual(g.spent,[5000,60000]);
+g=make({...base,mode:'none'});E.start(g,1000);E.account(g,4000);E.restore(g,9000);assert.equal(E.elapsed(g,0,12000),3000);

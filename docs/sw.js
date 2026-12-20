@@ -1,4 +1,4 @@
-importScripts('./offline.js?v=20261219-1507');
+importScripts('./offline.js?v=20261219-1928');
 const OFFLINE=BALDA_OFFLINE,NAME=OFFLINE.name;
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(NAME);

@@ -27,7 +27,7 @@ function storageWarning(message){
  for(const id of ['storage-warning','setup-storage-warning']){const el=$(id);if(el.textContent!==message)el.textContent=message;el.classList.toggle('hidden',!message)}
 }
 function save(){
- const serial=++saveSerial;
+ if(g)E.account(g);const serial=++saveSerial;
  store.savedAt=Math.max(Date.now(),(Number(store.savedAt)||0)+1);
  const snapshot=JSON.stringify(store);
  try{localStorage.setItem(KEY,snapshot);storageWarning('');return Promise.resolve(true)}catch(e){}
@@ -99,10 +99,21 @@ $('fullscreen-enter').onclick=()=>enterFullscreen();
 $('fullscreen-window').onclick=()=>{fullscreenBypass=true;keepFullscreen=false;setFullscreenGate(false);syncFullscreen()};
 function view(v){if(currentView==='play'&&v!=='play')suspendGame();currentView=v;const inGame=v==='play'&&!!g;document.body.classList.toggle('game-screen',inGame);if(v==='exit')leaveFullscreen();document.body.classList.toggle('exited',v==='exit');document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.view===v));if(v==='play'){if(g){$('game').classList.remove('hidden');renderGame()}else{$('setup').classList.remove('hidden');setProfiles()}}else{$(v).classList.remove('hidden');if(v==='history')renderHistory();if(v==='stats')renderStats()}}
 document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>view(b.dataset.view));
+const fields=['p1','p2','width','height','layout','mode','minutes','seconds','adjectives','adverbs','diagonal','yo','min'];
+function remember(){
+ store.settings={};
+ for(const id of fields){const el=$(id);store.settings[id]=el.type==='checkbox'?el.checked:el.value}
+ save()
+}
+function loadSettings(){
+ for(const id of fields){const el=$(id),v=store.settings?.[id];if(v!==undefined)el[el.type==='checkbox'?'checked':'value']=v}
+ $('time-fields').classList.toggle('hidden',$('mode').value==='none');syncPresets();updateDictionaryStatus()
+}
+$('setup-form').addEventListener('change',remember);
 function syncPresets(){document.querySelectorAll('[data-size]').forEach(b=>b.classList.toggle('chosen',+$('width').value===+b.dataset.size&&+$('height').value===+b.dataset.size))}
-document.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{$('width').value=$('height').value=b.dataset.size;syncPresets()});$('width').oninput=$('height').oninput=syncPresets;
+document.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{$('width').value=$('height').value=b.dataset.size;syncPresets();remember()});$('width').oninput=$('height').oninput=syncPresets;
 $('mode').onchange=()=>{$('time-fields').classList.toggle('hidden',$('mode').value==='none');if($('mode').value==='game'){$('minutes').value=10;$('seconds').value=0}else if($('mode').value==='turn'){$('minutes').value=1;$('seconds').value=0}};
-$('setup-form').onsubmit=ev=>{ev.preventDefault();let names=[$('p1').value,$('p2').value].map(canonicalName),w=+$('width').value,h=+$('height').value,mode=$('mode').value,limit=+$('minutes').value*60+ +$('seconds').value,yo=$('yo').checked,adj=$('adjectives').checked,adv=$('adverbs').checked,seed=$('seed').value.trim().toLowerCase();const error=t=>$('setup-error').textContent=t;if(!names.every(Boolean)||names[0].toLowerCase()===names[1].toLowerCase())return error('Укажите два разных имени.');if(!Number.isInteger(w)||!Number.isInteger(h)||w<4||w>12||h<4||h>12)return error('Допустимый размер поля: от 4 до 12 клеток.');if(mode!=='none'&&(!Number.isInteger(limit)||limit<1))return error('Укажите положительное время.');if(!seed){seed=E.chooseSeed(allowedWords({adj,adv}),w)}if(!seed||!new RegExp('^[а-яё]{'+w+'}$','i').test(seed)||!wordKnown(seed,yo,{adj,adv}))return error('Начальное слово должно состоять из '+w+' букв и быть в словаре.');error('');g=E.make({players:names,w,h,mode,limit,yo,adj,adv,diag:$('diagonal').checked,min:+$('min').value,custom:false},seed);store.active=g;store.profiles=[...new Set([...store.profiles,...names])];reset();save();unlockAudio();view('play');enterFullscreen();announceTurn()};
+$('setup-form').onsubmit=ev=>{ev.preventDefault();let names=[$('p1').value,$('p2').value].map(canonicalName),w=+$('width').value,h=+$('height').value,mode=$('mode').value,limit=+$('minutes').value*60+ +$('seconds').value,yo=$('yo').checked,adj=$('adjectives').checked,adv=$('adverbs').checked,seed=$('seed').value.trim().toLowerCase();const error=t=>$('setup-error').textContent=t;if(!names.every(Boolean)||names[0].toLowerCase()===names[1].toLowerCase())return error('Укажите два разных имени.');if(!Number.isInteger(w)||!Number.isInteger(h)||w<4||w>12||h<4||h>12)return error('Допустимый размер поля: от 4 до 12 клеток.');if(mode!=='none'&&(!Number.isInteger(limit)||limit<1))return error('Укажите положительное время.');if(!seed){seed=E.chooseSeed(allowedWords({adj,adv}),w)}if(!seed||!new RegExp('^[а-яё]{'+w+'}$','i').test(seed)||!wordKnown(seed,yo,{adj,adv}))return error('Начальное слово должно состоять из '+w+' букв и быть в словаре.');error('');remember();$('seed').value='';g=E.make({layout:$('layout').value,players:names,w,h,mode,limit,yo,adj,adv,diag:$('diagonal').checked,min:+$('min').value,custom:false},seed);store.active=g;store.profiles=[...new Set([...store.profiles,...names])];reset();save();unlockAudio();view('play');enterFullscreen();announceTurn()};
 const modal=$('modal');function ask(title,msg,yes,callback,token=g?.id){$('modal-title').textContent=title;$('modal-text').textContent=msg;$('modal-yes').textContent=yes;modalCallback=callback;modalGame=token;if(typeof modal.showModal!=='function'){modalCallback=null;if(window.confirm(title+'\n'+msg))callback();return}if(!modal.open)modal.showModal()}
 $('modal-no').onclick=()=>{modalCallback=null;modal.close()};$('modal-yes').onclick=()=>{let cb=modalCallback;modalCallback=null;modal.close();cb?.()};modal.addEventListener('cancel',()=>modalCallback=null);
 function clearModal(){if(modal.open&&modalGame===g?.id){modalCallback=null;modal.close()}}
@@ -123,7 +134,25 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendGame
 window.addEventListener('pagehide',suspendGame);window.addEventListener('pageshow',e=>{if(e.persisted&&g?.status==='active'&&currentView==='play')renderGame()});
 document.addEventListener('freeze',suspendGame);
 function formatTime(s){if(s===null)return '∞';let n=Math.max(0,Math.ceil(s||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
-function renderClocks(){if(!g)return;for(let i=0;i<2;i++){let el=$('clock'+i);if(!el)continue;let val=g.mode==='none'?null:g.status==='active'&&i===g.turn?E.timeLeft(g)/1000:g.mode==='game'?g.remaining[i]:g.limit;el.textContent=formatTime(val);el.classList.toggle('urgent',g.status==='active'&&!g.waiting&&i===g.turn&&val!==null&&val<=10)}}
+function duration(ms){
+ const sec=Math.floor(ms/1000),pad=n=>String(n).padStart(2,'0');
+ return (sec>=3600?Math.floor(sec/3600)+':':'')+pad(Math.floor(sec/60)%60)+':'+pad(sec%60)
+}
+function renderClocks(){
+ if(!g)return;
+ for(let i=0;i<2;i++){const el=$('clock'+i);if(el)el.textContent=duration(E.elapsed(g,i))}
+ const hide=g.mode==='none'||g.status!=='active';$('timer-track').classList.toggle('hidden',hide);if(hide)return;
+ const left=E.timeLeft(g)/1000,ratio=Math.min(1,left/g.limit);
+ $('timer-text').textContent=formatTime(left);
+ $('timer-fill').style.width=100*ratio+'%';
+ $('timer-fill').style.background=left<=10?'#ec6059':ratio<=.35?'#f5c34b':'#68c785'
+}
+function applyLayout(){
+ const tall=g.layout==='tall'||(g.layout!=='wide'&&innerHeight>innerWidth);
+ const root=$('game'),actions=$('game-management'),host=root.querySelector(tall?'.game-layout':'.moves');
+ root.classList.toggle('tall',tall);root.classList.toggle('wide',!tall);
+ if(actions.parentElement!==host)host.appendChild(actions)
+}
 function manageable(){return g?.status==='active'&&!document.hidden}
 function playable(){return manageable()&&!g.waiting}
 function turnName(n){return n==='Марк'?'Ход Марка':/^(ира|ирена|ирина)$/i.test(n)?'Ход Ирены':'Ход: '+n}
@@ -131,7 +160,10 @@ $('turn-cover').onclick=()=>{if(!g||document.hidden)return;unlockAudio();enterFu
 $('sound').checked=store.sound!==false;
 $('sound').onchange=()=>{store.sound=$('sound').checked;save();if(store.sound){unlockAudio();announceTurn()}};
 function displayOrder(){return /^(ира|ирена|ирина)$/i.test(g.players[1].trim()) && !/^(ира|ирена|ирина)$/i.test(g.players[0].trim()) ? [1,0] : [0,1]}
-function renderGame(){if(!g)return;for(const i of displayOrder()){$('player'+i).parentElement.append($('player'+i));let el=$('player'+i);el.classList.toggle('active',g.status==='active'&&g.turn===i);el.innerHTML='<div class="player-head"><span class="name">'+esc(g.players[i])+'</span><span class="score">'+g.scores[i]+'</span></div><div class="player-foot"><span>'+g.skips[i]+'/2</span><span class="clock" id="clock'+i+'"></span></div>'}renderClocks();const waiting=g.status==='active'&&g.waiting;const cover=$('turn-cover');cover.classList.toggle('hidden',!waiting);cover.classList.toggle('amber',g.turn===1);$('turn-cover-name').textContent=turnName(g.players[g.turn]);$('board').classList.toggle('board-covered',waiting);$('board').setAttribute('aria-hidden',String(waiting));renderBoard($('board'),g,g.board,pending,path,playable());renderSelection();renderMoves();renderResult();syncKeyboardSize()}
+function renderGame(){if(!g)return;applyLayout();
+ document.querySelector('[data-letter="Ё"]').classList.toggle('hidden',g.yo);
+ $('keyboard').classList.toggle('folded',g.yo);
+for(const i of displayOrder()){$('player'+i).parentElement.append($('player'+i));let el=$('player'+i);el.classList.toggle('active',g.status==='active'&&g.turn===i);el.innerHTML='<div class="player-head"><span class="name">'+esc(g.players[i])+(g.skips[i]&&g.status==='active'?'<b class="skip-mark" aria-label="Пропуск">×</b>':'')+'</span><span class="score">'+g.scores[i]+'</span></div><div class="player-foot"><span class="clock" id="clock'+i+'"></span></div>'}renderClocks();const waiting=g.status==='active'&&g.waiting;const cover=$('turn-cover');cover.classList.toggle('hidden',!waiting);cover.classList.toggle('amber',g.turn===1);$('turn-cover-name').textContent=turnName(g.players[g.turn]);$('board').classList.toggle('board-covered',waiting);$('board').setAttribute('aria-hidden',String(waiting));renderBoard($('board'),g,g.board,pending,path,playable());renderSelection();renderMoves();renderResult();syncKeyboardSize()}
 function renderResult(){const done=g.status==='done';$('board').classList.toggle('board-ended',done);$('result').classList.toggle('hidden',!done);$('game-controls').classList.toggle('hidden',done);$('game-management').classList.toggle('hidden',done);if(done){$('result-winner').textContent=g.winner===null?'НИЧЬЯ!':'ПОБЕДИТЕЛЬ: '+g.players[g.winner].toUpperCase()+'!';$('result-reason').textContent=g.reason+' · '+displayOrder().map(i=>g.scores[i]).join(' : ')}}
 function exitFinished(v){if(g?.status!=='done')return;g=null;reset();view(v)}
 $('result-new').onclick=()=>exitFinished('play');
@@ -214,14 +246,14 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])boardEl.add
 boardEl.addEventListener('click',e=>{if(e.detail===0&&performance.now()-lastBoardPointer>300){let b=e.target.closest('.cell');if(b)select(+b.dataset.i)}});
 $('keyboard').insertAdjacentHTML('afterbegin',alphabet.map(l=>'<button type="button" data-letter="'+l+'" aria-pressed="false">'+l+'</button>').join(''));
 $('keyboard').onclick=e=>{let b=e.target.closest('[data-letter]');if(b)chooseLetter(b.dataset.letter)};
-function chooseLetter(l){if(!playable()||!alphabet.includes(l))return;if(E.expire(g)){reset();update();return}setMsg();if(pending)pending.letter=l;else queuedLetter=l;renderPath()}
+function chooseLetter(l){if(g?.yo&&l==='Ё')l='Е';if(!playable()||!alphabet.includes(l))return;if(E.expire(g)){reset();update();return}setMsg();if(pending)pending.letter=l;else queuedLetter=l;renderPath()}
 function popCell(){if(path.pop()===pending?.index&&!pending.letter)pending=null}
 function eraseLast(){if(path.length)popCell();else if(pending?.letter)pending.letter='';else if(pending)pending=null;else queuedLetter='';setMsg();renderPath()}
 document.addEventListener('keydown',e=>{if(currentView!=='play'||!playable()||modal.open||$('definition-dialog').open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;let l=e.key.toUpperCase();if(alphabet.includes(l)){chooseLetter(l);e.preventDefault()}else if(e.key==='Backspace'){eraseLast();e.preventDefault()}else if(e.key==='Escape'){$('cancel').click();e.preventDefault()}else if(e.key==='Enter'&&!$('submit').disabled&&(!e.target.closest('button')||boardEl.contains(e.target)||e.target.closest('[data-letter]'))){$('submit').click();e.preventDefault()}});
 $('cancel').onclick=()=>{if(!playable())return;reset();renderPath()};
 function commit(){if(!playable())return;if(E.expire(g)){reset();update();return}let err=E.validate(g,pending,path);if(err){setMsg(err,true);return}let word=E.word(g,pending,path);err=E.commit(g,pending,path);if(err){setMsg(err,true);return}reset();update()}
 $('submit').onclick=()=>{if(g?.status==='done'){g=null;reset();view('play');return}if(!playable())return;let err=E.validate(g,pending,path);if(err){reset();renderPath();return setMsg('Неправильное слово. '+err,true)}let word=E.word(g,pending,path);if(wordKnown(word,g.yo,g))commit();else setMsg('Такого слова нет.',true)};
-$('skip').onclick=()=>{if(!manageable())return;ask('Пропустить ход?',g.skips[g.turn]?'Это второй пропуск. Вы проиграете партию.':'Будет засчитан первый пропуск.','Пропустить',()=>{if(E.expire(g)){reset();update();return}E.skip(g);reset();update()})};
+$('skip').onclick=()=>{if(!manageable())return;ask('Пропустить ход?',g.skips[g.turn]?'Это второй пропуск подряд. Вы проиграете партию.':'Ещё один пропуск подряд приведёт к поражению.','Пропустить',()=>{if(E.expire(g)){reset();update();return}E.skip(g);reset();update()})};
 $('resign').onclick=()=>{if(!manageable())return;ask('Сдаться?','Победа будет присуждена сопернику.','Сдаться',()=>{if(E.expire(g)){reset();update();return}E.resign(g);reset();update()})};
 $('end-game').onclick=()=>{if(!manageable())return;ask('Завершить игру?','Результат определится по текущему счёту.','Завершить',()=>{if(E.expire(g)){reset();update();return}E.endByScore(g);reset();update()})};
 function moveText(m){return m.type==='word'?m.word+' · +'+m.points:m.type==='skip'?m.reason:m.type==='resign'?'Сдался':'Время истекло'}
@@ -258,14 +290,14 @@ function renderReplay(){let x=replayGame,m=x.moves[replayIndex-1];$('replay-titl
 $('prev').onclick=()=>{if(replayIndex>0){replayIndex--;renderReplay()}};$('next').onclick=()=>{if(replayIndex<replayGame.moves.length){replayIndex++;renderReplay()}};$('close-replay').onclick=()=>{$('replay').classList.add('hidden');replayGame=null};
 function aggregateStats(){
  const stats=new Map(),pairs=new Map();
- for(const n of profileNames())stats.set(n,{games:0,wins:0,draw:0,points:0,record:0,longest:''});
+ for(const n of profileNames())stats.set(n,{spent:0,games:0,wins:0,draw:0,points:0,record:0,longest:''});
  for(const x of store.history){
   const names=x.players.map(canonicalName);
   if(names[0]===names[1])continue;
   const sorted=[...names].sort(),key=JSON.stringify(sorted),pair=pairs.get(key)||{names:sorted,games:0,wins:[0,0],draw:0,points:[0,0]};
   pair.games++;
   if(x.winner===null)pair.draw++;else pair.wins[sorted.indexOf(names[x.winner])]++;
-  names.forEach((n,i)=>{const s=stats.get(n);s.games++;s.points+=x.scores[i];s.record=Math.max(s.record,x.scores[i]);pair.points[sorted.indexOf(n)]+=x.scores[i];if(x.winner===null)s.draw++;else if(x.winner===i)s.wins++;for(const m of x.moves)if(m.player===i&&m.type==='word'&&m.word.length>s.longest.length)s.longest=m.word});
+  names.forEach((n,i)=>{const s=stats.get(n);s.spent+=Number(x.spent?.[i])||0;s.games++;s.points+=x.scores[i];s.record=Math.max(s.record,x.scores[i]);pair.points[sorted.indexOf(n)]+=x.scores[i];if(x.winner===null)s.draw++;else if(x.winner===i)s.wins++;for(const m of x.moves)if(m.player===i&&m.type==='word'&&m.word.length>s.longest.length)s.longest=m.word});
   pairs.set(key,pair);
  }
  return {stats,pairs}
@@ -273,7 +305,7 @@ function aggregateStats(){
 function renderStats(){
  const {stats,pairs}=aggregateStats(),hidden=hiddenNames(),visible=[...stats].filter(([n])=>!hidden.has(n)),allPairs=[...pairs.values()].filter(p=>p.names.every(n=>!hidden.has(n)));
  const line=(k,v)=>'<div class="statline"><span>'+k+'</span><strong>'+esc(v)+'</strong></div>';
- $('stats-list').innerHTML=visible.length?'<div class="stats-grid">'+visible.map(([n,s])=>'<div class="panel"><div class="stat-heading"><h3>'+esc(n)+'</h3><button class="stat-remove" data-remove-player="'+esc(n)+'" aria-label="Удалить '+esc(n)+' из статистики" title="Удалить из статистики">Удалить</button></div>'+line('Всего партий',s.games)+line('Победы',s.wins)+line('Ничьи',s.draw)+line('Общий счёт',s.points)+line('Рекорд за партию',s.record)+line('Самое длинное слово',s.longest||'—')+'</div>').join('')+'</div>':'<div class="panel muted">'+(hidden.size?'Нет отображаемых игроков.':'Статистика появится после первой партии.')+'</div>';
+ $('stats-list').innerHTML=visible.length?'<div class="stats-grid">'+visible.map(([n,s])=>'<div class="panel"><div class="stat-heading"><h3>'+esc(n)+'</h3><button class="stat-remove" data-remove-player="'+esc(n)+'" aria-label="Удалить '+esc(n)+' из статистики" title="Удалить из статистики">Удалить</button></div>'+line('Всего партий',s.games)+line('Победы',s.wins)+line('Ничьи',s.draw)+line('Время в игре',duration(s.spent))+line('Общий счёт',s.points)+line('Рекорд за партию',s.record)+line('Самое длинное слово',s.longest||'—')+'</div>').join('')+'</div>':'<div class="panel muted">'+(hidden.size?'Нет отображаемых игроков.':'Статистика появится после первой партии.')+'</div>';
  $('pairs').innerHTML=allPairs.map(p=>'<div class="record"><div><strong>'+esc(p.names.join(' · '))+'</strong><p>Победы '+p.wins.join(' : ')+' · Ничьи '+p.draw+' · Очки '+p.points.join(' : ')+'</p></div><span>'+p.games+' игр</span></div>').join('')||'<p class="muted">Пока нет завершённых встреч.</p>';
  $('hidden-players').classList.toggle('hidden',!hidden.size);
  $('hidden-list').innerHTML=[...hidden].map(n=>'<div class="record"><strong>'+esc(n)+'</strong><button data-restore-player="'+esc(n)+'">Восстановить</button></div>').join('');
@@ -368,13 +400,13 @@ offlineButton.onclick=downloadOffline;
 try{const requested=sessionStorage.getItem('balda-offline-reload');if(requested===offline.version){sessionStorage.removeItem('balda-offline-reload');initialOffline.then(()=>{if(currentWorker())updateOfflineStatus();else downloadOffline()})}else if(requested){sessionStorage.removeItem('balda-offline-reload');offlineStatus('Обновление ещё не загрузилось. Нажми кнопку повторно.')}}catch(e){}
 
 async function initializeGame(){
- await restoreStorage();g=store.active;$('sound').checked=store.sound!==false;
+ await restoreStorage();loadSettings();g=store.active;$('sound').checked=store.sound!==false;
  if(g){E.restore(g);restoreDraft();save()}
  $('start').disabled=!WORDS.length;view('play');
  if(desktopFullscreen&&!isFullscreen())setFullscreenGate(true,fullscreenSupported()?'':'Этот браузер не поддерживает полноэкранный режим.');else syncFullscreen();
 }
 initializeGame();
 if(typeof ResizeObserver!=='undefined'){const sizeObserver=new ResizeObserver(()=>syncKeyboardSize());sizeObserver.observe(document.querySelector('#game .game-main'));const controlsObserver=new ResizeObserver(()=>{const h=$('game-controls').getBoundingClientRect().height;if(h>0)$('game').style.setProperty('--controls-height',Math.ceil(h)+'px')});controlsObserver.observe($('game-controls'))}
-window.addEventListener('resize',()=>{syncKeyboardSize();for(const [c,chain] of [[$('board'),path],[$('replay-board'),replayGame?.moves[replayIndex-1]?.path||[]]]){c.querySelector('.trail')?.remove();if(c.getBoundingClientRect().width)drawTrail(c,chain)}});
+window.addEventListener('resize',()=>{if(g)applyLayout();syncKeyboardSize();for(const [c,chain] of [[$('board'),path],[$('replay-board'),replayGame?.moves[replayIndex-1]?.path||[]]]){c.querySelector('.trail')?.remove();if(c.getBoundingClientRect().width)drawTrail(c,chain)}});
 
 window.addEventListener('orientationchange',()=>{requestAnimationFrame(syncKeyboardSize);setTimeout(syncKeyboardSize,250)});if(window.visualViewport){window.visualViewport.addEventListener('resize',syncKeyboardSize)}
