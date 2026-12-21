@@ -277,7 +277,21 @@ function select(i){if(!playable())return;if(E.expire(g)){reset();update();return
 }
 const boardEl=$('board');let lastBoardPointer=-Infinity;
 boardEl.addEventListener('pointerdown',e=>{let b=e.target.closest('.cell');if(!b||!playable()||e.button!==0||e.isPrimary===false)return;e.preventDefault();lastBoardPointer=performance.now();showKeys(false);select(+b.dataset.i);if(!playable())return;drag=true;dragId=e.pointerId;try{boardEl.setPointerCapture?.(e.pointerId)}catch{}});
-boardEl.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==dragId||!playable())return;let b=document.elementFromPoint(e.clientX,e.clientY)?.closest('.cell');if(b&&boardEl.contains(b))select(+b.dataset.i)});
+// While crossing a corner, ignore a shallow graze of an orthogonal neighbour.
+function traceCell(e){
+ if(!drag||e.pointerId!==dragId||!playable())return;
+ const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('.cell');
+ if(!b||!boardEl.contains(b))return;
+ const i=+b.dataset.i,from=path.length?path[path.length-1]:pending?.index;
+ if(g.diag&&from!=null&&Math.abs(i%g.w-from%g.w)+Math.abs(Math.floor(i/g.w)-Math.floor(from/g.w))===1){
+  const r=b.getBoundingClientRect();
+  const dx=Math.min(e.clientX-r.left,r.right-e.clientX)/r.width;
+  const dy=Math.min(e.clientY-r.top,r.bottom-e.clientY)/r.height;
+  if(dx+dy<0.22)return;
+ }
+ select(i)
+}
+boardEl.addEventListener('pointermove',traceCell);
 for(const type of ['pointerup','pointercancel','lostpointercapture'])boardEl.addEventListener(type,e=>{if(e.pointerId===dragId){drag=false;dragId=null;lastBoardPointer=performance.now();if(type==='pointerup')released()}});
 boardEl.addEventListener('click',e=>{if(e.detail===0&&performance.now()-lastBoardPointer>300){let b=e.target.closest('.cell');if(b){select(+b.dataset.i);released()}}});
 $('keyboard').insertAdjacentHTML('afterbegin',alphabet.map(l=>'<button type="button" class="'+('АЕЁИОУЫЭЮЯ'.includes(l)?'vowel':'ЬЪ'.includes(l)?'sign':'consonant')+'" data-letter="'+l+'" aria-pressed="false">'+l+'</button>').join(''));

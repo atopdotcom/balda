@@ -6,8 +6,8 @@ class MemoryCache{
  async put(key,response){this.map.set(String(key),response)}
 }
 const progress=[];
-let failFile=null,fetches=0,latest='20261221-0010';
-const sandbox={URL,Date,location:{href:'https://example.test/balda/sw.js?v=20261221-0010'},fetch:async raw=>{
+let failFile=null,fetches=0,latest='20261221-0023';
+const sandbox={URL,Date,location:{href:'https://example.test/balda/sw.js?v=20261221-0023'},fetch:async raw=>{
  const url=new URL(raw);fetches++;
  if(url.searchParams.has('_offline_check'))return{ok:true,text:async()=>'<meta name="balda-version" content="'+latest+'">'};
  if(failFile&&url.pathname.endsWith(failFile))throw Error('Network disconnected');
