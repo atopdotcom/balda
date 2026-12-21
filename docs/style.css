@@ -312,3 +312,12 @@ body.game-screen #game{top:0;right:0;bottom:0;left:0;padding:40px 8px 8px!import
 #game #bad-word{display:block;overflow-wrap:anywhere;font-size:1.15em}
 #game .moves{position:relative}
 #game #invalid-word{position:absolute;z-index:8;top:0;left:0;right:0;max-height:90%;overflow:auto;pointer-events:none}
+#game #game-controls{display:flex;align-items:center;justify-content:space-between;flex-direction:row;height:46px;gap:8px;padding:0}
+#game #instruction{font-size:19px;font-weight:800;line-height:1.2;text-align:left;flex:1;min-width:0;overflow:auto;white-space:nowrap}
+#game #draft-actions{display:flex;gap:8px;flex:none}
+#game #draft-actions button{width:clamp(60px,10vw,110px);min-height:42px;padding:0;font-size:29px;line-height:1}
+#game #submit{color:#166735;background:#e1f2e2;border-color:#77b584;box-shadow:0 3px #64a477}
+#game #cancel{color:#af2020;background:#fde6e6;border-color:#da9393;box-shadow:0 3px #c27c7c}
+#game #keyboard{position:absolute;bottom:49px;top:auto;left:50%;transform:translateX(-50%);z-index:25;box-sizing:content-box;padding:7px;background:#e8eee7;border-radius:13px;box-shadow:0 3px 20px #172b2466;margin:0}
+#game #message:not(:empty){position:absolute;bottom:50px;left:5%;width:90%;padding:8px;background:#fff2e7;border-radius:8px;z-index:26;text-align:center}
+#game #invalid-word{animation:none;z-index:35}
