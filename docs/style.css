@@ -321,3 +321,10 @@ body.game-screen #game{top:0;right:0;bottom:0;left:0;padding:40px 8px 8px!import
 #game #keyboard{position:absolute;bottom:49px;top:auto;left:50%;transform:translateX(-50%);z-index:25;box-sizing:content-box;padding:7px;background:#e8eee7;border-radius:13px;box-shadow:0 3px 20px #172b2466;margin:0}
 #game #message:not(:empty){position:absolute;bottom:50px;left:5%;width:90%;padding:8px;background:#fff2e7;border-radius:8px;z-index:26;text-align:center}
 #game #invalid-word{animation:none;z-index:35}
+
+/* Larger, tightly spaced letter targets, with no movement under the finger. */
+.seed-row input{font-weight:900;font-size:clamp(26px,4.5vw,44px);letter-spacing:.035em;line-height:1.15;padding:8px 10px}
+#game #keyboard{gap:var(--key-gap,2px);padding:4px;touch-action:manipulation}
+#game #keyboard button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#game #keyboard button:active:not(:disabled){transform:none}
+@media(max-width:500px){.seed-row{flex-wrap:wrap}.seed-row input{flex:1 1 100%}.seed-row button{flex:1}}
