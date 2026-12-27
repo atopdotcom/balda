@@ -48,9 +48,11 @@ function hiddenNames(){return new Set((Array.isArray(store.hiddenProfiles)?store
 function setProfiles(){$('profiles').innerHTML=profileNames().map(n=>'<option value="'+esc(n)+'"></option>').join('')}
 const dictionarySets=Object.fromEntries([['noun',WORDS],['adj',ADJECTIVES],['adv',ADVERBS]].map(([key,words])=>[key,{strict:new Set(words),folded:new Set(words.map(w=>E.normalize(w,true)))}]));
 function allowedKeys(o={}){return ['noun',...(o.adj===true?['adj']:[]),...(o.adv===true?['adv']:[])]}
+
 function wordKnown(s,yo,o={}){const w=E.normalize(s,yo);return allowedKeys(o).some(key=>dictionarySets[key][yo?'folded':'strict'].has(w))}
 function allowedWords(o={}){return [...new Set(allowedKeys(o).flatMap(key=>dictionarySets[key].strict?[...dictionarySets[key].strict]:[]))]}
 function updateDictionaryStatus(){const o={adj:$('adjectives').checked,adv:$('adverbs').checked};$('dictionary-status').textContent=allowedWords(o).length.toLocaleString('ru-RU')+' доступных слов'}
+
 $('adjectives').onchange=$('adverbs').onchange=updateDictionaryStatus;
 
 function setMsg(t='',bad=false){clearTimeout(noticeTimer);const invalid=t==='Такого слова нет.';$('invalid-word').classList.toggle('hidden',!invalid);$('message').textContent=invalid?'':t;$('message').className=bad?'error':'';if(invalid){$('bad-word').textContent=E.word(g,pending,path);announceWarning();noticeTimer=setTimeout(()=>setMsg(),500)}}
@@ -64,7 +66,8 @@ function setFullscreenGate(show,message=''){
  for(const el of document.querySelectorAll('header,main,footer'))el.inert=show;
  $('fullscreen-message').textContent=message;
  $('fullscreen-window').classList.toggle('hidden',!message);
- if(show&&!fullscreenPending)$('fullscreen-enter').focus();
+ if(show&&searchJob){suspendGame();renderGame()}
+ if(show&&!fullscreenPending)$('fullscreen-enter').focus();if(!show&&g?.status==='active')scheduleBot();
 }
 function syncFullscreen(){document.body.classList.toggle('fullscreen-session',keepFullscreen||isFullscreen())}
 async function enterFullscreen(){
@@ -99,7 +102,7 @@ $('fullscreen-enter').onclick=()=>enterFullscreen();
 $('fullscreen-window').onclick=()=>{fullscreenBypass=true;keepFullscreen=false;setFullscreenGate(false);syncFullscreen()};
 function view(v){if(currentView==='play'&&v!=='play')suspendGame();currentView=v;const inGame=v==='play'&&!!g;document.body.classList.toggle('game-screen',inGame);if(v==='exit')leaveFullscreen();document.body.classList.toggle('exited',v==='exit');document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.view===v));if(v==='play'){if(g){$('game').classList.remove('hidden');renderGame()}else{$('setup').classList.remove('hidden');setProfiles();syncPresets();if(!$('seed').value||$('seed').value.length!==boardSize.w)shuffleSeed()}}else{$(v).classList.remove('hidden');if(v==='history')renderHistory();if(v==='stats')renderStats()}}
 document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>view(b.dataset.view));
-const fields=['p1','p2','layout','mode','minutes','seconds','adjectives','adverbs','diagonal','yo','min'];
+const fields=['computer','p1','p2','layout','mode','minutes','seconds','adjectives','adverbs','diagonal','yo','min'];
 let ready=false;
 const prefsKey=KEY+'-preferences';
 function remember(){
@@ -120,9 +123,10 @@ function loadSettings(){
  $('width').disabled=$('height').disabled=false;
  document.querySelectorAll('[data-size]').forEach(b=>b.disabled=false);
  for(const id of fields){const el=$(id),v=store.settings?.[id];if(v!==undefined)el[el.type==='checkbox'?'checked':'value']=v}
- $('time-fields').classList.toggle('hidden',$('mode').value==='none');syncPresets();updateDictionaryStatus()
+ $('time-fields').classList.toggle('hidden',$('mode').value==='none');syncPresets();updateDictionaryStatus();syncComputer()
 }
-$('setup-form').addEventListener('change',remember);
+function syncComputer(){const allowed=!$('adjectives').checked&&!$('adverbs').checked;if(!allowed)$('computer').checked=false;$('computer').disabled=!allowed;$('p2').disabled=$('computer').checked;}
+$('setup-form').addEventListener('change',()=>{syncComputer();remember()});
 $('setup-form').addEventListener('input',e=>{if(fields.includes(e.target.id))remember()});
 function saveSetup(){if(!$('setup').classList.contains('hidden'))remember()}
 window.addEventListener('pagehide',saveSetup);
@@ -169,9 +173,9 @@ window.addEventListener('pageshow',refreshSize);
 document.addEventListener('visibilitychange',refreshSize);
 $('setup-form').addEventListener('reset',()=>setTimeout(refreshSize,0));
 $('mode').onchange=()=>{$('time-fields').classList.toggle('hidden',$('mode').value==='none');if($('mode').value==='game'){$('minutes').value=10;$('seconds').value=0}else if($('mode').value==='turn'){$('minutes').value=1;$('seconds').value=0}};
-$('setup-form').onsubmit=ev=>{ev.preventDefault();if(!ready)return;syncPresets();let names=[$('p1').value,$('p2').value].map(canonicalName),w=boardSize.w,h=boardSize.h,mode=$('mode').value,limit=+$('minutes').value*60+ +$('seconds').value,yo=$('yo').checked,adj=$('adjectives').checked,adv=$('adverbs').checked,seed=$('seed').value.trim().toLowerCase();const error=t=>$('setup-error').textContent=t;if(!names.every(Boolean)||names[0].toLowerCase()===names[1].toLowerCase())return error('Укажите два разных имени.');if(!Number.isInteger(w)||!Number.isInteger(h)||w<4||w>12||h<4||h>12)return error('Допустимый размер поля: от 4 до 12 клеток.');if(mode!=='none'&&(!Number.isInteger(limit)||limit<1))return error('Укажите положительное время.');if(!seed){seed=E.chooseSeed(allowedWords({adj,adv}),w)}if(!seed||!new RegExp('^[а-яё]{'+w+'}$','i').test(seed)||!wordKnown(seed,yo,{adj,adv}))return error('Начальное слово должно состоять из '+w+' букв и быть в словаре.');error('');remember();$('seed').value='';g=E.make({layout:$('layout').value,players:names,w,h,mode,limit,yo,adj,adv,diag:$('diagonal').checked,min:+$('min').value,custom:false},seed);store.active=g;store.profiles=[...new Set([...store.profiles,...names])];reset();save();unlockAudio();view('play');enterFullscreen();announceTurn()};
+$('setup-form').onsubmit=ev=>{ev.preventDefault();if(!ready)return;syncPresets();let names=[$('p1').value,$('computer').checked?'Компьютер':$('p2').value].map(canonicalName),w=boardSize.w,h=boardSize.h,mode=$('mode').value,limit=+$('minutes').value*60+ +$('seconds').value,yo=$('yo').checked,adj=$('adjectives').checked,adv=$('adverbs').checked,seed=$('seed').value.trim().toLowerCase();const error=t=>$('setup-error').textContent=t;if(!names.every(Boolean)||names[0].toLowerCase()===names[1].toLowerCase())return error('Укажите два разных имени.');if(!Number.isInteger(w)||!Number.isInteger(h)||w<4||w>12||h<4||h>12)return error('Допустимый размер поля: от 4 до 12 клеток.');if(mode!=='none'&&(!Number.isInteger(limit)||limit<1))return error('Укажите положительное время.');if(!seed){seed=E.chooseSeed(allowedWords({adj,adv}),w)}if(!seed||!new RegExp('^[а-яё]{'+w+'}$','i').test(seed)||!wordKnown(seed,yo,{adj,adv}))return error('Начальное слово должно состоять из '+w+' букв и быть в словаре.');error('');remember();$('seed').value='';g=E.make({layout:$('layout').value,players:names,w,h,mode,limit,yo,adj,adv,diag:$('diagonal').checked,min:+$('min').value,custom:false,computer:$('computer').checked&&!adj&&!adv},seed);store.active=g;store.profiles=[...new Set([...store.profiles,...names])];reset();save();unlockAudio();view('play');enterFullscreen();announceTurn()};
 const modal=$('modal');function ask(title,msg,yes,callback,token=g?.id){$('modal-title').textContent=title;$('modal-text').textContent=msg;$('modal-yes').textContent=yes;modalCallback=callback;modalGame=token;if(typeof modal.showModal!=='function'){modalCallback=null;if(window.confirm(title+'\n'+msg))callback();return}if(!modal.open)modal.showModal()}
-$('modal-no').onclick=()=>{modalCallback=null;modal.close()};$('modal-yes').onclick=()=>{let cb=modalCallback;modalCallback=null;modal.close();cb?.()};modal.addEventListener('cancel',()=>modalCallback=null);
+$('modal-no').onclick=()=>{modalCallback=null;modal.close()};$('modal-yes').onclick=()=>{let cb=modalCallback;modalCallback=null;modal.close();cb?.()};modal.addEventListener('cancel',()=>modalCallback=null);modal.addEventListener('close',()=>{if(currentView==='play'&&g?.status==='active')renderGame()});
 function clearModal(){if(modal.open&&modalGame===g?.id){modalCallback=null;modal.close()}}
 let audioCtx=null,lastCheckpoint=0;
 function unlockAudio(){if(store.sound===false)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audioCtx ||= new AC();if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{})}catch{}}
@@ -190,12 +194,12 @@ function released(){
  if(!pending.letter){showKeys(true);return}
  $('submit').onclick()
 }
-function reset(){pending=null;path=[];drag=false;dragId=null;gesture=null;if(g)delete g.draft;showKeys(false);setMsg()}
+function reset(){cancelSearch();botError=false;pending=null;path=[];drag=false;dragId=null;gesture=null;if(g)delete g.draft;showKeys(false);setMsg()}
 function saveDraft(){if(!g||g.status!=='active')return;g.draft={pending:pending?{...pending}:null,path:[...path]};g.checkpointMs=E.timeLeft(g);store.active=g;save()}
 function restoreDraft(){const d=g?.draft;pending=d?.pending&&Number.isInteger(d.pending.index)&&E.available(g,d.pending.index)&&(!d.pending.letter||alphabet.includes(d.pending.letter))?{...d.pending}:null;path=Array.isArray(d?.path)?d.path.filter(i=>Number.isInteger(i)&&i>=0&&i<g.board.length&&(g.board[i]||pending?.index===i)):[];drag=false;dragId=null;gesture=null;showKeys(false)}
-function suspendGame(){showKeys(false);if(g?.status!=='active')return;if(drag){drag=false;dragId=null;gesture=null;path=[];if(pending&&!pending.letter)pending=null;}clearModal();E.pause(g);saveDraft()}
+function suspendGame(){cancelSearch();botError=false;showKeys(false);if(g?.status!=='active')return;if(drag){drag=false;dragId=null;gesture=null;path=[];if(pending&&!pending.letter)pending=null;}clearModal();E.pause(g);saveDraft()}
 function update(){if(g?.status==='active'){store.active=g;g.checkpointMs=E.timeLeft(g);save();renderGame();if(g.waiting)announceTurn()}else finish()}
-function finish(){clearModal();reset();if(g&&!store.history.some(x=>x.id===g.id))store.history.unshift(g);store.active=null;save();if(currentView==='play')renderGame();else if(currentView==='stats')renderStats();else if(currentView==='history')renderHistory()}
+function finish(){cancelSearch(true);clearModal();reset();if(g&&!store.history.some(x=>x.id===g.id))store.history.unshift(g);store.active=null;save();if(currentView==='play')renderGame();else if(currentView==='stats')renderStats();else if(currentView==='history')renderHistory()}
 function tick(){if(document.hidden)return;if(ready&&!g&&currentView==='play'&&!['width','height'].includes(document.activeElement?.id)&&(+$('width').value!==boardSize.w||+$('height').value!==boardSize.h))syncPresets();if(g?.status==='active'&&E.expire(g)){clearModal();if($('definition-dialog').open)$('definition-dialog').close();reset();update();if(g?.status==='active')setMsg('Время истекло. Ход пропущен.')}if(g&&currentView==='play'){renderClocks();if(g.status==='active'&&!g.waiting&&Date.now()-lastCheckpoint>=1000){lastCheckpoint=Date.now();g.checkpointMs=E.timeLeft(g);save()}}}
 setInterval(tick,200);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendGame();else if(g?.status==='active'&&currentView==='play'){renderGame();if(g.waiting)announceTurn()}});
@@ -223,16 +227,62 @@ function applyLayout(){
  if(actions.parentElement!==host)host.appendChild(actions)
 }
 function manageable(){return g?.status==='active'&&!document.hidden}
-function playable(){return manageable()&&!g.waiting}
+function botTurn(){return !!g?.computer&&BaldaTrie.supportsAutomatic(g)&&g.turn===1;}
+function playable(){return manageable()&&currentView==='play'&&!g.waiting&&!botTurn()&&!searchJob}
+let searchWorker=null,searchJob=null,botError=false;
+function cancelSearch(dispose=false){
+ if(searchJob||dispose){searchWorker?.terminate();searchWorker=null;searchJob=null}
+}
+function searchAllowed(){return manageable()&&currentView==='play'&&!modal.open&&fullscreenGate.classList.contains('hidden')}
+function requestSearch(kind){
+ const game=g,turn=g.turn,moveCount=g.moves.length;
+ const job={kind,game,turn,moveCount};searchJob=job;
+ const stillCurrent=()=>searchJob===job&&g===game&&g.turn===turn&&g.moves.length===moveCount&&manageable()&&currentView==='play';
+ const failed=()=>{
+  if(!stillCurrent()){if(searchJob===job)cancelSearch();return}
+  cancelSearch(true);
+  if(kind==='bot'){E.pause(g);botError=true;saveDraft()}
+  renderGame();setMsg('Поиск не удался. Попробуйте ещё раз.',true);
+ };
+ try{
+  if(!searchWorker)searchWorker=new Worker('./search-worker.js?v='+BALDA_OFFLINE.version);
+  searchWorker.onerror=failed;searchWorker.onmessageerror=failed;
+  searchWorker.onmessage=({data})=>{
+   if(!stillCurrent()){if(searchJob===job)cancelSearch();return}
+   if(!data||data.error){failed();return}
+   const move=data.move;
+   // Revalidate worker output against the current authoritative game and dictionary.
+   if(move&&(E.validate(g,move,move.path)||!wordKnown(E.word(g,move,move.path),g.yo,g))){failed();return}
+   searchJob=null;
+   const now=Date.now();
+   if(E.expire(g,now)){reset();update();return}
+   if(kind==='bot'){
+    if(move)E.commit(g,move,move.path,now);else E.skip(g,'Нет допустимого хода',now);
+    reset();update();
+   }else if(move){
+    (g.hints||=[false,false])[g.turn]=true;pending={index:move.index,letter:move.letter};path=move.path;renderPath();renderGame();
+   }else{renderGame();setMsg('Нет допустимого хода.')}
+  };
+  searchWorker.postMessage({game});
+  renderGame();
+ }catch(e){failed()}
+}
+function scheduleBot(){
+ if(searchJob||botError||!searchAllowed()||!botTurn())return;
+ if(g.waiting){E.start(g);saveDraft()}
+ requestSearch('bot');
+}
+function hintUsed(){return g.hints?.[g.turn]===true;}
+$('hint').onclick=()=>{if(!playable()||!BaldaTrie.supportsAutomatic(g)||hintUsed())return;setMsg();requestSearch('hint')};
 function turnName(n){return n==='Марк'?'Ход Марка':/^(ира|ирена|ирина)$/i.test(n)?'Ход Ирены':'Ход: '+n}
-$('turn-cover').onclick=()=>{if(!g||document.hidden)return;unlockAudio();enterFullscreen();if(E.start(g)){g.checkpointMs=E.timeLeft(g);saveDraft();renderGame();if(pending&&!pending.letter)showKeys(true)}};
+$('turn-cover').onclick=()=>{if(!g||document.hidden)return;if(botTurn()){if(botError){botError=false;setMsg();scheduleBot()}return;}unlockAudio();enterFullscreen();if(E.start(g)){g.checkpointMs=E.timeLeft(g);saveDraft();renderGame();if(pending&&!pending.letter)showKeys(true)}};
 $('sound').checked=store.sound!==false;
 $('sound').onchange=()=>{store.sound=$('sound').checked;save();if(store.sound){unlockAudio();announceTurn()}};
 function displayOrder(){return /^(ира|ирена|ирина)$/i.test(g.players[1].trim()) && !/^(ира|ирена|ирина)$/i.test(g.players[0].trim()) ? [1,0] : [0,1]}
 function renderGame(){if(!g)return;showKeys(false);applyLayout();
  document.querySelector('[data-letter="Ё"]').classList.toggle('hidden',g.yo);
  $('keyboard').classList.toggle('folded',g.yo);
-for(const i of displayOrder()){$('player'+i).parentElement.append($('player'+i));let el=$('player'+i);el.classList.toggle('active',g.status==='active'&&g.turn===i);el.innerHTML='<div class="player-head"><span class="name">'+esc(g.players[i])+(g.skips[i]&&g.status==='active'?'<b class="skip-mark" aria-label="Пропуск">×</b>':'')+'</span><span class="score">'+g.scores[i]+'</span></div><div class="player-foot"><span class="clock" id="clock'+i+'"></span></div>'}renderClocks();const waiting=g.status==='active'&&g.waiting;const cover=$('turn-cover');cover.classList.toggle('hidden',!waiting);cover.classList.toggle('amber',g.turn===1);$('turn-cover-name').textContent=turnName(g.players[g.turn]);$('board').classList.toggle('board-covered',waiting);$('board').setAttribute('aria-hidden',String(waiting));renderBoard($('board'),g,g.board,pending,path,playable());renderSelection();renderMoves();renderResult();syncKeyboardSize()}
+for(const i of displayOrder()){$('player'+i).parentElement.append($('player'+i));let el=$('player'+i);el.classList.toggle('active',g.status==='active'&&g.turn===i);el.innerHTML='<div class="player-head"><span class="name">'+esc(g.players[i])+(g.skips[i]&&g.status==='active'?'<b class="skip-mark" aria-label="Пропуск">×</b>':'')+'</span><span class="score">'+g.scores[i]+'</span></div><div class="player-foot">'+(BaldaTrie.supportsAutomatic(g)&&g.hints?.[i]?'Подсказка использована · ':'')+'<span class="clock" id="clock'+i+'"></span></div>'}renderClocks();const waiting=g.status==='active'&&(g.waiting||botTurn());const cover=$('turn-cover');cover.classList.toggle('hidden',!waiting);cover.classList.toggle('amber',g.turn===1);$('turn-cover-name').textContent=botTurn()&&g.status==='active'?'Ход компьютера':turnName(g.players[g.turn]);$('turn-cover-action').textContent=botTurn()?(botError?'Нажмите, чтобы повторить':'Компьютер ищет слово…'):'Нажмите, чтобы начать ход';$('board').classList.toggle('board-covered',waiting);$('board').setAttribute('aria-hidden',String(waiting));renderBoard($('board'),g,g.board,pending,path,playable());renderSelection();renderMoves();renderResult();syncKeyboardSize();scheduleBot()}
 function renderResult(){const done=g.status==='done';$('board').classList.toggle('board-ended',done);$('result').classList.toggle('hidden',!done);$('game-controls').classList.toggle('hidden',done);$('game-management').classList.toggle('hidden',done);if(done){$('result-winner').textContent=g.winner===null?'НИЧЬЯ!':'ПОБЕДИТЕЛЬ: '+g.players[g.winner].toUpperCase()+'!';$('result-reason').textContent=g.reason+' · '+displayOrder().map(i=>g.scores[i]).join(' : ')}}
 function exitFinished(v){if(g?.status!=='done')return;g=null;reset();view(v)}
 $('result-new').onclick=()=>exitFinished('play');
@@ -293,9 +343,10 @@ function syncKeyboardSize(){
 }
 
 function renderSelection(){
+ $('hint').classList.toggle('hidden',!BaldaTrie.supportsAutomatic(g));$('hint').disabled=!playable()||hintUsed();$('hint').textContent=searchJob?.kind==='hint'?'Поиск…':'Подсказка';
  $('instruction').textContent=g.waiting?'':path.length?path.map(i=>i===pending?.index?pending.letter||'□':g.board[i]).join(''):'Обведите слово';
  $('keyboard').querySelectorAll('[data-letter]').forEach(b=>{const chosen=pending?.letter===b.dataset.letter;b.classList.toggle('key-chosen',chosen);b.setAttribute('aria-pressed',String(chosen));b.disabled=!playable()});
- $('submit').disabled=!playable()||Boolean(E.validate(g,pending,path));$('cancel').disabled=!playable();$('skip').disabled=$('resign').disabled=$('end-game').disabled=!manageable();
+ $('submit').disabled=!playable()||Boolean(E.validate(g,pending,path));$('cancel').disabled=!playable()&&searchJob?.kind!=='hint';$('skip').disabled=$('resign').disabled=!manageable()||botTurn()||!!searchJob;$('end-game').disabled=!manageable();
 }
 function renderPath(){
  renderBoard($('board'),g,g.board,pending,path,playable());renderSelection();saveDraft()}
@@ -386,12 +437,12 @@ function chooseLetter(l){
 function popCell(){if(path.pop()===pending?.index&&!pending.letter)pending=null}
 function eraseLast(){if(path.length)popCell();else if(pending?.letter)pending.letter='';else if(pending)pending=null;setMsg();renderPath()}
 document.addEventListener('keydown',e=>{if(currentView!=='play'||!playable()||modal.open||$('definition-dialog').open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;let l=e.key.toUpperCase();if(alphabet.includes(l)){chooseLetter(l);e.preventDefault()}else if(e.key==='Backspace'){eraseLast();e.preventDefault()}else if(e.key==='Escape'){$('cancel').click();e.preventDefault()}else if(e.key==='Enter'&&!$('submit').disabled&&(!e.target.closest('button')||boardEl.contains(e.target)||e.target.closest('[data-letter]'))){$('submit').click();e.preventDefault()}});
-$('cancel').onclick=()=>{if(!playable())return;reset();renderPath()};
+$('cancel').onclick=()=>{if(!playable()&&searchJob?.kind!=='hint')return;reset();renderGame();saveDraft()};
 function commit(){if(!playable())return;if(E.expire(g)){reset();update();return}let err=E.validate(g,pending,path);if(err){setMsg(err,true);return}let word=E.word(g,pending,path);err=E.commit(g,pending,path);if(err){setMsg(err,true);return}reset();update()}
 $('submit').onclick=()=>{if(g?.status==='done'){g=null;reset();view('play');return}if(!playable())return;let err=E.validate(g,pending,path);if(err){reset();renderPath();setMsg(err,true);noticeTimer=setTimeout(()=>setMsg(),500);return}let word=E.word(g,pending,path);if(wordKnown(word,g.yo,g))commit();else{setMsg('Такого слова нет.',true);pending=null;path=[];renderPath()}};
-$('skip').onclick=()=>{if(!manageable())return;ask('Пропустить ход?',g.skips[g.turn]?'Это второй пропуск подряд. Вы проиграете партию.':'Ещё один пропуск подряд приведёт к поражению.','Пропустить',()=>{if(E.expire(g)){reset();update();return}E.skip(g);reset();update()})};
-$('resign').onclick=()=>{if(!manageable())return;ask('Сдаться?','Победа будет присуждена сопернику.','Сдаться',()=>{if(E.expire(g)){reset();update();return}E.resign(g);reset();update()})};
-$('end-game').onclick=()=>{if(!manageable())return;ask('Завершить игру?','Результат определится по текущему счёту.','Завершить',()=>{if(E.expire(g)){reset();update();return}E.endByScore(g);reset();update()})};
+$('skip').onclick=()=>{if(!manageable()||botTurn()||searchJob)return;ask('Пропустить ход?',g.skips[g.turn]?'Это второй пропуск подряд. Вы проиграете партию.':'Ещё один пропуск подряд приведёт к поражению.','Пропустить',()=>{if(E.expire(g)){reset();update();return}E.skip(g);reset();update()})};
+$('resign').onclick=()=>{if(!manageable()||botTurn()||searchJob)return;ask('Сдаться?','Победа будет присуждена сопернику.','Сдаться',()=>{if(E.expire(g)){reset();update();return}E.resign(g);reset();update()})};
+$('end-game').onclick=()=>{if(!manageable())return;if(searchJob){cancelSearch();if(botTurn())E.pause(g);saveDraft();renderSelection()}ask('Завершить игру?','Результат определится по текущему счёту.','Завершить',()=>{if(E.expire(g)){reset();update();return}E.endByScore(g);reset();update()})};
 function moveText(m){return m.type==='word'?m.word+' · +'+m.points:m.type==='skip'?m.reason:m.type==='resign'?'Сдался':'Время истекло'}
 function renderMoves(){
  const root=$('moves'),previous=new Map([...root.querySelectorAll('.word-column')].map(el=>[el.dataset.player,{top:el.scrollTop,count:+el.dataset.count,game:el.dataset.game}]));
@@ -538,8 +589,9 @@ try{const requested=sessionStorage.getItem('balda-offline-reload');if(requested=
 async function initializeGame(){
  await restoreStorage();loadSettings();g=store.active;$('sound').checked=store.sound!==false;
  if(g){E.restore(g);restoreDraft();save()}
- $('start').disabled=!WORDS.length;view('play');
+ $('start').disabled=!WORDS.length;
  if(desktopFullscreen&&!isFullscreen())setFullscreenGate(true,fullscreenSupported()?'':'Этот браузер не поддерживает полноэкранный режим.');else syncFullscreen();
+ view('play');
 }
 initializeGame();
 if(typeof ResizeObserver!=='undefined'){const sizeObserver=new ResizeObserver(()=>syncKeyboardSize());sizeObserver.observe(document.querySelector('#game .game-main'));const controlsObserver=new ResizeObserver(()=>{const h=$('game-controls').getBoundingClientRect().height;if(h>0)$('game').style.setProperty('--controls-height',Math.ceil(h)+'px')});controlsObserver.observe($('game-controls'))}

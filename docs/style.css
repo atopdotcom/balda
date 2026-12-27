@@ -328,3 +328,6 @@ body.game-screen #game{top:0;right:0;bottom:0;left:0;padding:40px 8px 8px!import
 #game #keyboard button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 #game #keyboard button:active:not(:disabled){transform:none}
 @media(max-width:500px){.seed-row{flex-wrap:wrap}.seed-row input{flex:1 1 100%}.seed-row button{flex:1}}
+
+#game #hint{flex:none;padding:5px 10px;font-size:clamp(12px,2.5vw,15px);min-height:42px}
+@media(max-width:450px){#game #hint{padding-inline:6px}#game #draft-actions button{width:44px}#game #game-controls{gap:4px}}

@@ -1,8 +1,8 @@
 # Балда
 
-Offline-first, buildless Russian word game for two local players. Deploy the contents of docs/ to any HTTPS static host. No server, tracking or advertisements. The game and dictionary are entirely local after caching. Local storage is per origin and may be erased by browser settings; use JSON export to back up and transfer game records.
+Offline-first, buildless Russian word game for two local players or one player against the computer. Deploy the contents of docs/ to any HTTPS static host. No server, tracking or advertisements. The game and dictionary are entirely local after caching. Local storage is per origin and may be erased by browser settings; use JSON export to back up and transfer game records.
 
-Rules: variable rectangular boards 4–12 cells per side, configurable diagonals, per-turn/chess/untimed modes, two cumulative passes lose, surrender, local history and replay. Nouns in nominative singular, including plural-only nouns; optional full adjectives in nominative singular of any gender and dictionary adverbs; invalid words reset the attempted move without affecting the board or score.
+Rules: variable rectangular boards 4–12 cells per side, configurable diagonals, per-turn/chess/untimed modes, two consecutive passes by the same player lose, surrender, local history and replay. Nouns in nominative singular, including plural-only nouns; optional full adjectives in nominative singular of any gender and dictionary adverbs; invalid words reset the attempted move without affecting the board or score.
 
 Run engine tests: node tests/engine.test.cjs.
 Dictionary provenance and licence: docs/dictionaries/dictionary-license.txt.
@@ -16,3 +16,5 @@ History and statistics are device-local and are not included in this repository.
 Dictionary generation: install pymorphy3==2.0.6 and pymorphy3-dicts-ru==2.4.417150.4580142, then run python tools/build_optional_dictionaries.py.
 
 Reusable dictionaries and the full Russian Wiktionary glossary are in [docs/dictionaries](docs/dictionaries/README.md).
+
+Computer play and one hint per human player per game are available in noun-only mode. The exact longest legal current move is found by a lazy noun trie in a Web Worker, with no difficulty levels or lookahead.
