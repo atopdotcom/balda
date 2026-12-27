@@ -31,7 +31,7 @@ with sync_playwright() as p:
  ctx.set_offline(True);page.reload()
  page.wait_for_function("ready && BALDA_OFFLINE.version!=="+repr(old))
  assert page.evaluate("({id:g.id,board:g.board,scores:g.scores,moves:g.moves})")==record
- page.locator('#turn-cover').click();page.locator('#hint').click();page.wait_for_function("g.hints?.[g.turn]===true")
+ page.locator('#turn-cover').click();page.locator('#hint').click();page.wait_for_function("E.hintCount(g,g.turn)===1")
  assert not errors,errors
  print('Original release -> new release -> offline reload: board, scores, history and new hint preserved',flush=True)
  b.close()

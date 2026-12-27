@@ -331,3 +331,6 @@ body.game-screen #game{top:0;right:0;bottom:0;left:0;padding:40px 8px 8px!import
 
 #game #hint{flex:none;padding:5px 10px;font-size:clamp(12px,2.5vw,15px);min-height:42px}
 @media(max-width:450px){#game #hint{padding-inline:6px}#game #draft-actions button{width:44px}#game #game-controls{gap:4px}}
+
+#game .hint-count{white-space:nowrap;font-size:clamp(10px,2.2vw,14px);font-weight:650}
+#game .player-foot{gap:4px}

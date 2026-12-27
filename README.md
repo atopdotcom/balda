@@ -17,4 +17,4 @@ Dictionary generation: install pymorphy3==2.0.6 and pymorphy3-dicts-ru==2.4.4171
 
 Reusable dictionaries and the full Russian Wiktionary glossary are in [docs/dictionaries](docs/dictionaries/README.md).
 
-Computer play and one hint per human player per game are available in noun-only mode. The exact longest legal current move is found by a lazy noun trie in a Web Worker, with no difficulty levels or lookahead.
+Computer play and unlimited hints with per-player per-game counters are available in noun-only mode. The exact longest legal current move is found by a lazy noun trie in a Web Worker, with no difficulty levels or lookahead.

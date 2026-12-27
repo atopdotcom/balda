@@ -27,7 +27,10 @@ with sync_playwright() as p:
   def swipe(indices, dwell=0, cancel=False):
    cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[coords(cell(indices[0]))]})
    if dwell:page.wait_for_timeout(dwell)
-   for i in indices[1:]: cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[coords(cell(i))]})
+   assert not state()['keys'],state()
+   for i in indices[1:]:
+    cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[coords(cell(i))]})
+    assert not state()['keys'],state()
    cdp.send('Input.dispatchTouchEvent',{'type':'touchCancel' if cancel else 'touchEnd','touchPoints':[]})
   def letter(l): 
    loc=page.locator(f'#keyboard [data-letter="{l}"]');pt=coords(loc);page.touchscreen.tap(pt['x'],pt['y'])
@@ -42,6 +45,9 @@ with sync_playwright() as p:
   swipe([1]);letter('Р')
   swipe([1,5,4]);assert state()['moves']==['РОМ'] and state()['waiting'],state()
   fresh();swipe([1]);letter('Р');swipe([4,5,1]);assert state()['moves']==['МОР'],state()
+  fresh();swipe([1,5,4]);assert state()['keys'] and state()['path']==[1,5,4],state();letter('Р');assert state()['moves']==['РОМ'],state()
+  fresh();swipe([1,5],cancel=True);assert not state()['keys'] and not state()['path'] and state()['pending'] is None,state()
+  swipe([15]);assert not state()['keys'] and not state()['pending'],state()
   fresh();swipe([4,5,1]);assert state()['keys'] and state()['path']==[4,5,1],state();letter('Р');assert state()['moves']==['МОР'],state()
   fresh();swipe([1]);letter('Р');swipe([4,5,6]);assert state()['pending']=={'index':1,'letter':'Р'} and not state()['moves'] and not state()['path'],state()
   swipe([1,5],cancel=True);assert state()['pending']=={'index':1,'letter':'Р'} and not state()['moves'] and not state()['path'],state()

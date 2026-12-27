@@ -260,7 +260,7 @@ function requestSearch(kind){
     if(move)E.commit(g,move,move.path,now);else E.skip(g,'Нет допустимого хода',now);
     reset();update();
    }else if(move){
-    (g.hints||=[false,false])[g.turn]=true;pending={index:move.index,letter:move.letter};path=move.path;renderPath();renderGame();
+    E.recordHint(g,g.turn);pending={index:move.index,letter:move.letter};path=move.path;renderPath();renderGame();
    }else{renderGame();setMsg('Нет допустимого хода.')}
   };
   searchWorker.postMessage({game});
@@ -272,8 +272,7 @@ function scheduleBot(){
  if(g.waiting){E.start(g);saveDraft()}
  requestSearch('bot');
 }
-function hintUsed(){return g.hints?.[g.turn]===true;}
-$('hint').onclick=()=>{if(!playable()||!BaldaTrie.supportsAutomatic(g)||hintUsed())return;setMsg();requestSearch('hint')};
+$('hint').onclick=()=>{if(!playable()||drag||!BaldaTrie.supportsAutomatic(g))return;setMsg();requestSearch('hint')};
 function turnName(n){return n==='Марк'?'Ход Марка':/^(ира|ирена|ирина)$/i.test(n)?'Ход Ирены':'Ход: '+n}
 $('turn-cover').onclick=()=>{if(!g||document.hidden)return;if(botTurn()){if(botError){botError=false;setMsg();scheduleBot()}return;}unlockAudio();enterFullscreen();if(E.start(g)){g.checkpointMs=E.timeLeft(g);saveDraft();renderGame();if(pending&&!pending.letter)showKeys(true)}};
 $('sound').checked=store.sound!==false;
@@ -282,7 +281,7 @@ function displayOrder(){return /^(ира|ирена|ирина)$/i.test(g.player
 function renderGame(){if(!g)return;showKeys(false);applyLayout();
  document.querySelector('[data-letter="Ё"]').classList.toggle('hidden',g.yo);
  $('keyboard').classList.toggle('folded',g.yo);
-for(const i of displayOrder()){$('player'+i).parentElement.append($('player'+i));let el=$('player'+i);el.classList.toggle('active',g.status==='active'&&g.turn===i);el.innerHTML='<div class="player-head"><span class="name">'+esc(g.players[i])+(g.skips[i]&&g.status==='active'?'<b class="skip-mark" aria-label="Пропуск">×</b>':'')+'</span><span class="score">'+g.scores[i]+'</span></div><div class="player-foot">'+(BaldaTrie.supportsAutomatic(g)&&g.hints?.[i]?'Подсказка использована · ':'')+'<span class="clock" id="clock'+i+'"></span></div>'}renderClocks();const waiting=g.status==='active'&&(g.waiting||botTurn());const cover=$('turn-cover');cover.classList.toggle('hidden',!waiting);cover.classList.toggle('amber',g.turn===1);$('turn-cover-name').textContent=botTurn()&&g.status==='active'?'Ход компьютера':turnName(g.players[g.turn]);$('turn-cover-action').textContent=botTurn()?(botError?'Нажмите, чтобы повторить':'Компьютер ищет слово…'):'Нажмите, чтобы начать ход';$('board').classList.toggle('board-covered',waiting);$('board').setAttribute('aria-hidden',String(waiting));renderBoard($('board'),g,g.board,pending,path,playable());renderSelection();renderMoves();renderResult();syncKeyboardSize();scheduleBot()}
+for(const i of displayOrder()){$('player'+i).parentElement.append($('player'+i));let el=$('player'+i);el.classList.toggle('active',g.status==='active'&&g.turn===i);el.innerHTML='<div class="player-head"><span class="name">'+esc(g.players[i])+(g.skips[i]&&g.status==='active'?'<b class="skip-mark" aria-label="Пропуск">×</b>':'')+'</span><span class="score">'+g.scores[i]+'</span></div><div class="player-foot">'+'<span class="hint-count">Подсказки: '+E.hintCount(g,i)+'</span>'+'<span class="clock" id="clock'+i+'"></span></div>'}renderClocks();const waiting=g.status==='active'&&(g.waiting||botTurn());const cover=$('turn-cover');cover.classList.toggle('hidden',!waiting);cover.classList.toggle('amber',g.turn===1);$('turn-cover-name').textContent=botTurn()&&g.status==='active'?'Ход компьютера':turnName(g.players[g.turn]);$('turn-cover-action').textContent=botTurn()?(botError?'Нажмите, чтобы повторить':'Компьютер ищет слово…'):'Нажмите, чтобы начать ход';$('board').classList.toggle('board-covered',waiting);$('board').setAttribute('aria-hidden',String(waiting));renderBoard($('board'),g,g.board,pending,path,playable());renderSelection();renderMoves();renderResult();syncKeyboardSize();scheduleBot()}
 function renderResult(){const done=g.status==='done';$('board').classList.toggle('board-ended',done);$('result').classList.toggle('hidden',!done);$('game-controls').classList.toggle('hidden',done);$('game-management').classList.toggle('hidden',done);if(done){$('result-winner').textContent=g.winner===null?'НИЧЬЯ!':'ПОБЕДИТЕЛЬ: '+g.players[g.winner].toUpperCase()+'!';$('result-reason').textContent=g.reason+' · '+displayOrder().map(i=>g.scores[i]).join(' : ')}}
 function exitFinished(v){if(g?.status!=='done')return;g=null;reset();view(v)}
 $('result-new').onclick=()=>exitFinished('play');
@@ -343,8 +342,8 @@ function syncKeyboardSize(){
 }
 
 function renderSelection(){
- $('hint').classList.toggle('hidden',!BaldaTrie.supportsAutomatic(g));$('hint').disabled=!playable()||hintUsed();$('hint').textContent=searchJob?.kind==='hint'?'Поиск…':'Подсказка';
- $('instruction').textContent=g.waiting?'':path.length?path.map(i=>i===pending?.index?pending.letter||'□':g.board[i]).join(''):'Обведите слово';
+ $('hint').classList.toggle('hidden',!BaldaTrie.supportsAutomatic(g));$('hint').disabled=!playable();$('hint').textContent=searchJob?.kind==='hint'?'Поиск…':'Подсказка';
+ $('instruction').textContent=g.waiting?'':path.length?path.map(i=>i===pending?.index?pending.letter||'□':g.board[i]).join(''):'Соедините буквы слова';
  $('keyboard').querySelectorAll('[data-letter]').forEach(b=>{const chosen=pending?.letter===b.dataset.letter;b.classList.toggle('key-chosen',chosen);b.setAttribute('aria-pressed',String(chosen));b.disabled=!playable()});
  $('submit').disabled=!playable()||Boolean(E.validate(g,pending,path));$('cancel').disabled=!playable()&&searchJob?.kind!=='hint';$('skip').disabled=$('resign').disabled=!manageable()||botTurn()||!!searchJob;$('end-game').disabled=!manageable();
 }
@@ -370,7 +369,7 @@ function beginGesture(i){
  showKeys(false);setMsg();path=[];
  if(!g.board[i]&&!(pending?.index===i&&pending.letter)){
   if(!E.available(g,i)){if(pending&&!pending.letter)pending=null;renderPath();return null}
-  pending={index:i,letter:''};renderPath();
+  pending={index:i,letter:''};path=[i];renderPath();
   return {start:i,placing:true,moved:false}
  }
  if(pending&&!pending.letter)pending=null;
@@ -378,10 +377,10 @@ function beginGesture(i){
  select(i);
  return {start:i,placing:false,removable,moved:false}
 }
-function endGesture(action,cancelled=false){
+function endGesture(action,cancelled=false,endIndex=action?.start){
  if(!action||!playable())return;
  if(cancelled){path=[];if(pending&&!pending.letter)pending=null;renderPath();return}
- if(action.placing){showKeys(true);return}
+ if(action.placing&&path.length<g.min){if(path.length===1&&endIndex!==action.start){pending=null;path=[];renderPath();return}path=[];renderPath();showKeys(true);return}
  if(action.removable&&!action.moved){pending=null;path=[];renderPath();return}
  released()
 }
@@ -396,7 +395,7 @@ boardEl.addEventListener('pointerdown',e=>{
 });
 // While crossing a corner, ignore a shallow graze of an orthogonal neighbour.
 function traceCell(e){
- if(!drag||e.pointerId!==dragId||!playable()||gesture?.placing)return;
+ if(!drag||e.pointerId!==dragId||!playable())return;
  const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('.cell');
  if(!b||!boardEl.contains(b))return;
  const i=+b.dataset.i,from=path.length?path[path.length-1]:pending?.index;
@@ -413,7 +412,8 @@ boardEl.addEventListener('pointermove',traceCell);
 for(const type of ['pointerup','pointercancel','lostpointercapture'])boardEl.addEventListener(type,e=>{
  if(e.pointerId!==dragId)return;
  const action=gesture;drag=false;dragId=null;gesture=null;lastBoardPointer=performance.now();
- endGesture(action,type!=='pointerup')
+ const endCell=type==='pointerup'?document.elementFromPoint(e.clientX,e.clientY)?.closest('.cell'):null;
+ endGesture(action,type!=='pointerup',endCell&&boardEl.contains(endCell)?+endCell.dataset.i:null)
 });
 boardEl.addEventListener('click',e=>{if(e.detail===0&&performance.now()-lastBoardPointer>300){const b=e.target.closest('.cell');if(b)endGesture(beginGesture(+b.dataset.i))}});
 $('keyboard').insertAdjacentHTML('afterbegin',alphabet.map(l=>'<button type="button" class="'+('АЕЁИОУЫЭЮЯ'.includes(l)?'vowel':'ЬЪ'.includes(l)?'sign':'consonant')+'" data-letter="'+l+'" aria-pressed="false">'+l+'</button>').join(''));
@@ -471,9 +471,10 @@ async function showDefinition(word){
 }
 const fullDictionary=new RussianDictionary();
 function loadDefinitions(word){return fullDictionary.lookup(word,{foldYo:g?.yo!==false})}
-function renderHistory(){const games=[...(store.active?[store.active]:[]),...store.history];$('history-list').innerHTML=games.length?games.map(x=>'<div class="record"><div><strong>'+esc(x.players.join(' · '))+' — '+x.scores.join(' : ')+'</strong><p>'+esc(new Date(x.created).toLocaleString('ru-RU'))+' · '+x.w+'×'+x.h+' · '+esc(x.seed.toUpperCase())+' · '+esc(x.status==='active'?'В процессе':x.winner===null?'Ничья':x.players[x.winner]+' победил(а)')+'</p></div><button data-game="'+esc(x.id)+'">Открыть</button></div>').join(''):'<div class="panel muted">Пока нет сохранённых партий.</div>'}
+function hintSummary(game){return game.players.map((name,i)=>name+': '+E.hintCount(game,i)).join(' · ')}
+function renderHistory(){const games=[...(store.active?[store.active]:[]),...store.history];$('history-list').innerHTML=games.length?games.map(x=>'<div class="record"><div><strong>'+esc(x.players.join(' · '))+' — '+x.scores.join(' : ')+'</strong><p>'+esc(new Date(x.created).toLocaleString('ru-RU'))+' · '+x.w+'×'+x.h+' · '+esc(x.seed.toUpperCase())+' · '+esc(x.status==='active'?'В процессе':x.winner===null?'Ничья':x.players[x.winner]+' победил(а)')+'</p><p>Подсказки: '+esc(hintSummary(x))+'</p></div><button data-game="'+esc(x.id)+'">Открыть</button></div>').join(''):'<div class="panel muted">Пока нет сохранённых партий.</div>'}
 $('history-list').onclick=e=>{let b=e.target.closest('[data-game]');if(!b)return;replayGame=[store.active,...store.history].find(x=>x?.id===b.dataset.game);if(!replayGame)return;replayIndex=replayGame.moves.length;$('replay').classList.remove('hidden');renderReplay();$('replay').scrollIntoView({behavior:'smooth',block:'start'})};
-function renderReplay(){let x=replayGame,m=x.moves[replayIndex-1];$('replay-title').textContent=x.players.join(' · ')+' — '+x.scores.join(' : ');renderBoard($('replay-board'),x,E.replay(x,replayIndex),null,m?.path||[]);$('replay-step').textContent=replayIndex+' / '+x.moves.length;$('prev').disabled=!replayIndex;$('next').disabled=replayIndex===x.moves.length;$('replay-move').textContent=m?x.players[m.player]+': '+moveText(m):'Начальное слово: '+x.seed.toUpperCase()}
+function renderReplay(){let x=replayGame,m=x.moves[replayIndex-1];$('replay-title').textContent=x.players.join(' · ')+' — '+x.scores.join(' : ')+' · Подсказки: '+hintSummary(x);renderBoard($('replay-board'),x,E.replay(x,replayIndex),null,m?.path||[]);$('replay-step').textContent=replayIndex+' / '+x.moves.length;$('prev').disabled=!replayIndex;$('next').disabled=replayIndex===x.moves.length;$('replay-move').textContent=m?x.players[m.player]+': '+moveText(m):'Начальное слово: '+x.seed.toUpperCase()}
 $('prev').onclick=()=>{if(replayIndex>0){replayIndex--;renderReplay()}};$('next').onclick=()=>{if(replayIndex<replayGame.moves.length){replayIndex++;renderReplay()}};$('close-replay').onclick=()=>{$('replay').classList.add('hidden');replayGame=null};
 function aggregateStats(){
  const stats=new Map(),pairs=new Map();
