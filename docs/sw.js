@@ -1,19 +1,36 @@
-importScripts('./offline.js?v=20261227-1949');
+importScripts('./offline.js?v=20261228-1136');
 const OFFLINE=BALDA_OFFLINE,NAME=OFFLINE.name;
+function activeRelease(worker){
+ return new Promise(resolve=>{
+  if(!worker)return resolve(null);
+  const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();resolve(null)},1200);
+  channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data?.version||null)};
+  try{worker.postMessage({type:'GET_RELEASE'},[channel.port2])}catch{clearTimeout(timer);resolve(null)}
+ });
+}
 self.addEventListener('install',e=>e.waitUntil((async()=>{
+ const active=self.registration.active;
+ const activeVersion=await activeRelease(active),old=active?new URL(active.scriptURL).searchParams.get('v'):null;
+ if(active&&await caches.has(NAME)&&(activeVersion===OFFLINE.version||old===OFFLINE.version)){
+  if(old===OFFLINE.version)throw Error('Release version must change');
+  await OFFLINE.verify(await caches.open(NAME));await self.skipWaiting();return;
+ }
  const cache=await caches.open(NAME);
- // A new release gets a separate cache. Never remove the old one until the
- // complete new bundle has been downloaded and checked.
- await OFFLINE.download(cache,{fresh:true});
- if(await OFFLINE.serverVersion()!==OFFLINE.version)throw Error('Release changed during download');
- await self.skipWaiting();
+ // A new release gets a separate cache. Keep the previous bundle intact.
+ try{
+  await OFFLINE.download(cache,{fresh:true});
+  await OFFLINE.verify(cache);
+  if(await OFFLINE.serverVersion()!==OFFLINE.version)throw Error('Release changed during download');
+ }catch(error){await caches.delete(NAME);throw error}
+ if(!active||!old||old<'20261228-1136')await self.skipWaiting();
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  const cache=await caches.open(NAME);
  if(await OFFLINE.count(cache)!==OFFLINE.files.length)throw Error('Incomplete release');
  const keys=await caches.keys();
  const scopeSuffix=OFFLINE.scopeSuffix;
- await Promise.all(keys.filter(k=>k.startsWith('balda-cache-')&&k.endsWith(scopeSuffix)&&k!==NAME).map(k=>caches.delete(k)));
+ const retained=keys.filter(k=>k.startsWith('balda-cache-')&&k.endsWith(scopeSuffix)).sort().reverse();
+  await Promise.all(retained.slice(6).filter(k=>k!==NAME).map(k=>caches.delete(k)));
  await self.clients.claim();
 })()));
 self.addEventListener('fetch',e=>{
@@ -24,4 +41,9 @@ self.addEventListener('fetch',e=>{
  }else{
   e.respondWith(caches.open(NAME).then(async cache=>await cache.match(e.request)||fetch(e.request)));
  }
+});
+
+self.addEventListener('message',e=>{
+ if(e.data?.type==='GET_RELEASE')e.ports[0]?.postMessage({version:OFFLINE.version});
+ if(e.data?.type==='APPLY_UPDATE'&&e.source?.url?.startsWith(self.registration.scope))e.waitUntil(self.skipWaiting());
 });

@@ -97,7 +97,7 @@ function updateDictionaryStatus(){const o={adj:$('adjectives').checked,adv:$('ad
 $('adjectives').onchange=$('adverbs').onchange=updateDictionaryStatus;
 
 function setMsg(t='',bad=false){clearTimeout(noticeTimer);const invalid=t==='Такого слова нет.';$('invalid-word').classList.toggle('hidden',!invalid);$('message').textContent=invalid?'':t;$('message').className=bad?'error':'';if(invalid){$('bad-word').textContent=E.word(g,pending,path);announceWarning();noticeTimer=setTimeout(()=>setMsg(),500)}}
-const desktopFullscreen=/Windows|Macintosh|Linux x86/i.test(navigator.userAgent)&&!/Android|Mobile|iPad|iPhone/i.test(navigator.userAgent);
+const desktopFullscreen=window.parent===window&&/Windows|Macintosh|Linux x86/i.test(navigator.userAgent)&&!/Android|Mobile|iPad|iPhone/i.test(navigator.userAgent);
 let keepFullscreen=false,fullscreenPending=false,fullscreenBypass=false;
 const fullscreenGate=$('fullscreen-gate');
 function isFullscreen(){return !!(document.fullscreenElement||document.webkitFullscreenElement)||matchMedia('(display-mode: fullscreen)').matches}
@@ -603,9 +603,15 @@ async function downloadOffline(){
    if(!/^\d{8}-\d{4}$/.test(latest))throw Error('Invalid version');
    const reg=await navigator.serviceWorker.register('./sw.js?v='+latest,{updateViaCache:'none'});
    const worker=reg.installing||reg.waiting;
-   if(worker&&worker.state!=='activated')await new Promise((ok,fail)=>worker.addEventListener('statechange',()=>{
-    if(worker.state==='activated')ok();if(worker.state==='redundant')fail(Error('Update failed'))
-   }));
+   if(worker&&worker.state!=='activated')await new Promise((ok,fail)=>{
+    const tick=()=>{
+     if(worker.state==='activated'){clearInterval(timer);ok();return}
+     if(worker.state==='redundant'){clearInterval(timer);fail(Error('Update failed'));return}
+     if(worker.state==='installed'&&!document.hidden&&(!g||g.status!=='active')&&!blocked)
+      worker.postMessage({type:'APPLY_UPDATE'});
+    };
+    const timer=setInterval(tick,500);worker.addEventListener('statechange',tick);tick();
+   });
    offlineStatus('Найдена новая версия. Открываем её…');
    location.reload();return;
   }
@@ -617,14 +623,14 @@ async function downloadOffline(){
    if(!installed||!currentWorker())await registerOffline();
    clearInterval(progressTimer);progressTimer=null;
   }else{
-   // Cache.addAll performs a single batch transaction, including replacements.
+   // Never replace a live bundle with a partially deployed release.
    const cache=await caches.open(offline.name);
-   await cache.addAll(offline.files.map(f=>new Request(offline.canonical(f),{cache:'reload'})));
+   await offline.verify(cache);
   }
   if(await localFileCount()!==offline.files.length||!currentWorker())throw Error('Offline verification failed');
   offlineStatus('✓ Все '+offline.files.length+' файлов загружены и проверены. Можно играть без интернета.');
   offlineProgress.max=offline.files.length;offlineProgress.value=offline.files.length;
- }catch(e){const done=await localFileCount();offlineStatus(done===offline.files.length&&currentWorker()?'Не удалось обновить. Сохранённая версия готова к автономной работе.':'Не удалось завершить загрузку. Подключись к интернету и повтори.');console.warn('Offline download:',e)}
+ }catch(e){updateFailure=true;const done=await localFileCount();offlineStatus(done===offline.files.length&&currentWorker()?'Не удалось обновить. Сохранённая версия готова к автономной работе.':'Не удалось завершить загрузку. Подключись к интернету и повтори.');console.warn('Offline download:',e)}
  finally{if(progressTimer)clearInterval(progressTimer);offlineBusy=false;offlineButton.disabled=false;offlineProgress.classList.add('hidden')}
 }
 offlineButton.onclick=downloadOffline;
@@ -655,3 +661,27 @@ if(typeof ResizeObserver!=='undefined'){const sizeObserver=new ResizeObserver(()
 window.addEventListener('resize',()=>{if(g)applyLayout();syncKeyboardSize();for(const [c,chain] of [[$('board'),path],[$('replay-board'),replayGame?.moves[replayIndex-1]?.path||[]]]){c.querySelector('.trail')?.remove();if(c.getBoundingClientRect().width)drawTrail(c,chain)}});
 
 window.addEventListener('orientationchange',()=>{requestAnimationFrame(syncKeyboardSize);setTimeout(syncKeyboardSize,250)});if(window.visualViewport){window.visualViewport.addEventListener('resize',syncKeyboardSize)}
+
+// The module owns its update lifecycle and exposes only non-sensitive status.
+let availableRelease=null,updateFailure=false,checkingRelease=false;
+async function checkModuleUpdate(){
+ if(checkingRelease||!navigator.onLine)return;
+ checkingRelease=true;
+ try{
+  const latest=await offline.serverVersion();
+  if(!/^\d{8}-\d{4}$/.test(latest))throw Error('Invalid release');
+  availableRelease=latest===offline.version?null:latest;updateFailure=false;
+  if(availableRelease&&(!g||g.status!=='active')&&!blocked&&!offlineBusy)await downloadOffline();
+ }catch{updateFailure=true}finally{checkingRelease=false}
+}
+window.marksModule={
+ status:()=>({protocol:1,id:'balda',version:offline.version,
+  state:blocked||updateFailure?'error':offlineBusy?'busy':!loaded?'unknown':'normal',
+  update:updateFailure?'failed':offlineBusy?'checking':availableRelease?'pending':currentWorker()?'current':'unknown',
+  lastSync:null,safe:loaded&&!blocked&&!offlineBusy&&(!g||g.status!=='active'),settings:false}),
+ command:type=>{if(type==='CHECK_UPDATES')return checkModuleUpdate();throw Error('Unsupported action')}
+};
+window.addEventListener('online',()=>void checkModuleUpdate());
+window.addEventListener('focus',()=>void checkModuleUpdate());
+setInterval(()=>{if(!document.hidden)void checkModuleUpdate()},60000);
+setTimeout(()=>void checkModuleUpdate(),3000);
