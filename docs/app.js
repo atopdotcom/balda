@@ -1,7 +1,31 @@
 'use strict';
-const $=id=>document.getElementById(id), E=Balda, WORDS=window.BALDA_WORDS||[], ADJECTIVES=window.BALDA_ADJECTIVES||[], ADVERBS=window.BALDA_ADVERBS||[], alphabet=[...'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'], KEY='balda-local-v1';
+const $=id=>document.getElementById(id), E=Balda, WORDS=window.BALDA_WORDS||[], ADJECTIVES=window.BALDA_ADJECTIVES||[], ADVERBS=window.BALDA_ADVERBS||[], alphabet=[...'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'], LEGACY='balda-local-v1', KEY='balda-events-v2';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let store={version:1,active:null,history:[],added:[],profiles:[],hiddenProfiles:[],sound:true};try{let a=JSON.parse(localStorage.getItem(KEY));if(a?.version===1)store={...store,...a}}catch(e){console.warn(e)}
+let store={version:1,active:null,history:[],added:[],profiles:[],hiddenProfiles:[],sound:true};
+let observed=null,blocked=false,loaded=false,localAvailable=true;
+function decodeStore(raw){
+ const a=JSON.parse(raw);
+ if(a?.version!==1||!Array.isArray(a.history)||!Array.isArray(a.profiles)||!Array.isArray(a.added))throw Error('Invalid store');
+ const read=(x,status)=>{
+  const game=E.rebuild(x);
+  if(game.status!==status||!validShape(game))throw Error('Invalid record');
+  return game;
+ };
+ return {...a,active:a.active?read(a.active,'active'):null,history:a.history.map(x=>read(x,'done'))};
+}
+const archived=new WeakMap();
+function serialize(){
+ const history=store.history.map(x=>{
+  if(!archived.has(x))archived.set(x,JSON.stringify(E.pack(x)));
+  return archived.get(x)
+ });
+ const {history:unused,active,...rest}=store;
+ return JSON.stringify({...rest,active:active?E.pack(active):null}).slice(0,-1)+',"history":['+history.join(',')+']}';
+}
+function protect(){
+ blocked=true;storageWarning('Сохранение заблокировано. Данные повреждены или изменены в другом окне. Экспортируйте партию и перезагрузите страницу.');
+ return Promise.resolve(false);
+}
 let g=null,pending=null,path=[],currentView='play',replayGame=null,replayIndex=0,modalCallback=null,modalGame=null,drag=false,dragId=null,gesture=null;
 // Keep playing even when Safari rejects localStorage. IndexedDB is a separate fallback.
 let dbPromise=null,saveChain=Promise.resolve(),saveSerial=0;
@@ -16,21 +40,23 @@ function gameDB(){
  });
  return dbPromise;
 }
-async function dbState(mode,value){
+async function dbState(mode,value,key=KEY){
  const db=await gameDB();
  return new Promise((resolve,reject)=>{
   let tx,result,timer=setTimeout(()=>{try{tx.abort()}catch(e){}reject(Error('Storage timeout'))},2500);
-  try{tx=db.transaction('state',mode);const os=tx.objectStore('state'),r=mode==='readwrite'?os.put(value,KEY):os.get(KEY);r.onsuccess=()=>{result=r.result};tx.oncomplete=()=>{clearTimeout(timer);resolve(result)};tx.onerror=tx.onabort=()=>{clearTimeout(timer);reject(tx.error||Error('Storage unavailable'))}}catch(e){clearTimeout(timer);reject(e)}
+  try{tx=db.transaction('state',mode);const os=tx.objectStore('state'),r=mode==='readwrite'?os.put(value,key):os.get(key);r.onsuccess=()=>{result=r.result};tx.oncomplete=()=>{clearTimeout(timer);resolve(result)};tx.onerror=tx.onabort=()=>{clearTimeout(timer);reject(tx.error||Error('Storage unavailable'))}}catch(e){clearTimeout(timer);reject(e)}
  });
 }
 function storageWarning(message){
  for(const id of ['storage-warning','setup-storage-warning']){const el=$(id);if(el.textContent!==message)el.textContent=message;el.classList.toggle('hidden',!message)}
 }
 function save(){
+ if(!loaded||blocked)return Promise.resolve(false);
+ if(!localAvailable&&!dbPromise)return protect();
  if(g)E.account(g);const serial=++saveSerial;
  store.savedAt=Math.max(Date.now(),(Number(store.savedAt)||0)+1);
- const snapshot=JSON.stringify(store);
- try{localStorage.setItem(KEY,snapshot);storageWarning('');return Promise.resolve(true)}catch(e){}
+ const snapshot=serialize();
+ try{if(!localAvailable)throw Error();if(localStorage.getItem(KEY)!==observed)return protect();localStorage.setItem(KEY,snapshot);observed=snapshot;storageWarning('');return Promise.resolve(true)}catch(e){}
  saveChain=saveChain.catch(()=>{}).then(async()=>{
   if(serial!==saveSerial)return false;
   try{await dbState('readwrite',snapshot);if(serial===saveSerial)storageWarning('');return true}
@@ -39,7 +65,21 @@ function save(){
  return saveChain;
 }
 async function restoreStorage(){
- try{const raw=await dbState('readonly'),backup=JSON.parse(raw||'null');if(backup?.version===1&&Number(backup.savedAt||0)>Number(store.savedAt||0))store={...store,...backup}}catch(e){}
+ try{observed=localStorage.getItem(KEY)}catch{localAvailable=false}
+ let raw;
+ try{raw=await dbState('readonly')}catch{}
+ try{
+  if(observed===null&&raw==null){
+   const legacy=localAvailable?localStorage.getItem(LEGACY):null;
+   let fallback;
+   try{fallback=await dbState('readonly',null,LEGACY)}catch{}
+   if(legacy!==null)store={...store,...decodeStore(legacy)};
+   if(fallback!=null){const old=decodeStore(fallback);if(Number(old.savedAt||0)>Number(store.savedAt||0))store={...store,...old}}
+  }
+  if(observed!==null)store={...store,...decodeStore(observed)};
+  if(raw!=null){const backup=decodeStore(raw);if(Number(backup.savedAt||0)>Number(store.savedAt||0))store={...store,...backup}}
+ }catch{protect()}
+ loaded=true;
 }
 function canonicalName(name){const n=String(name).trim();return /^(ира|ирина|ирена)$/iu.test(n)?'Ира':n}
 function profileNames(){return [...new Set([...store.profiles,...store.history.flatMap(x=>x.players),...(store.active?.players||[])].map(canonicalName))]}
@@ -51,7 +91,8 @@ function allowedKeys(o={}){return ['noun',...(o.adj===true?['adj']:[]),...(o.adv
 
 function wordKnown(s,yo,o={}){const w=E.normalize(s,yo);return allowedKeys(o).some(key=>dictionarySets[key][yo?'folded':'strict'].has(w))}
 function allowedWords(o={}){return [...new Set(allowedKeys(o).flatMap(key=>dictionarySets[key].strict?[...dictionarySets[key].strict]:[]))]}
-function updateDictionaryStatus(){const o={adj:$('adjectives').checked,adv:$('adverbs').checked};$('dictionary-status').textContent=allowedWords(o).length.toLocaleString('ru-RU')+' доступных слов'}
+const counts=new Map();
+function updateDictionaryStatus(){const o={adj:$('adjectives').checked,adv:$('adverbs').checked};const k=allowedKeys(o).join();if(!counts.has(k))counts.set(k,allowedWords(o).length);$('dictionary-status').textContent=counts.get(k).toLocaleString('ru-RU')+' доступных слов'}
 
 $('adjectives').onchange=$('adverbs').onchange=updateDictionaryStatus;
 
@@ -104,9 +145,9 @@ function view(v){if(currentView==='play'&&v!=='play')suspendGame();currentView=v
 document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>view(b.dataset.view));
 const fields=['computer','p1','p2','layout','mode','minutes','seconds','adjectives','adverbs','diagonal','yo','min'];
 let ready=false;
-const prefsKey=KEY+'-preferences';
+const prefsKey=LEGACY+'-preferences';
 function remember(){
- if(!ready)return;
+ if(!ready||blocked)return;
  store.settings={...store.settings,boardSize:{...boardSize}};delete store.settings.width;delete store.settings.height;
  for(const id of fields){const el=$(id);if(!el.validity.valid)continue;store.settings[id]=el.type==='checkbox'?el.checked:el.value}
  store.preferencesTime=Date.now();
@@ -502,8 +543,9 @@ $('stats-list').onclick=e=>{const b=e.target.closest('[data-remove-player]');if(
 $('hidden-list').onclick=e=>{const b=e.target.closest('[data-restore-player]');if(!b)return;store.hiddenProfiles=[...hiddenNames()].filter(n=>n!==b.dataset.restorePlayer);save();renderStats()};
 $('export').onclick=$('exit-export').onclick=()=>{let blob=new Blob([JSON.stringify(store,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='balda-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)};
 $('import').onclick=()=>$('import-file').click();
-function validGame(x){return x&&typeof x.id==='string'&&Number.isInteger(x.w)&&x.w>=4&&x.w<=12&&Number.isInteger(x.h)&&x.h>=4&&x.h<=12&&Array.isArray(x.players)&&x.players.length===2&&x.players.every(n=>typeof n==='string')&&Array.isArray(x.board)&&x.board.length===x.w*x.h&&x.board.every(c=>typeof c==='string'&&/^[А-ЯЁ]?$/.test(c))&&Array.isArray(x.initial)&&x.initial.length===x.board.length&&x.initial.every(c=>typeof c==='string'&&/^[А-ЯЁ]?$/.test(c))&&Array.isArray(x.moves)&&x.moves.every(m=>m&&[0,1].includes(m.player)&&['word','skip','timeout','resign'].includes(m.type)&&(m.type!=='word'||(typeof m.word==='string'&&Number.isInteger(m.index)&&m.index>=0&&m.index<x.board.length&&Array.isArray(m.path)&&m.path.every(i=>Number.isInteger(i)&&i>=0&&i<x.board.length))))&&Array.isArray(x.scores)&&x.scores.length===2&&x.scores.every(Number.isFinite)&&Array.isArray(x.skips)&&x.skips.length===2&&x.skips.every(Number.isFinite)&&Array.isArray(x.used)&&x.used.every(w=>typeof w==='string')&&Array.isArray(x.remaining)&&x.remaining.length===2&&x.remaining.every(Number.isFinite)&&[0,1].includes(x.turn)&&['turn','game','none'].includes(x.mode)&&Number.isFinite(x.limit)&&typeof x.seed==='string'&&Number.isFinite(x.created)&&['active','done'].includes(x.status)&&(x.winner===null||[0,1].includes(x.winner))&&(x.deadline===null||Number.isFinite(x.deadline))}
-$('import-file').onchange=async e=>{let file=e.target.files[0];e.target.value='';if(!file)return;try{let data=JSON.parse(await file.text());if(data.version!==1||!Array.isArray(data.history)||!data.history.every(x=>validGame(x)&&x.status==='done')||data.active&&(!validGame(data.active)||data.active.status!=='active')||!Array.isArray(data.added)||!data.added.every(w=>typeof w==='string')||!Array.isArray(data.profiles)||!data.profiles.every(n=>typeof n==='string'))throw Error('Неверный формат файла');ask('Импорт истории','Завершённые партии объединятся без дубликатов. '+(store.active&&data.active?'Текущая незавершённая партия будет сохранена, импортированная пропущена.':''),'Импортировать',()=>{const map=new Map(store.history.map(x=>[x.id,x]));for(let x of data.history)if(!map.has(x.id))map.set(x.id,x);store.history=[...map.values()].sort((a,b)=>b.created-a.created);store.added=[...new Set([...store.added,...data.added])];store.profiles=[...new Set([...store.profiles,...data.profiles].map(canonicalName))];if(Array.isArray(data.hiddenProfiles))store.hiddenProfiles=[...new Set([...hiddenNames(),...data.hiddenProfiles.filter(n=>typeof n==='string').map(canonicalName)])];if(!store.active&&data.active&&!map.has(data.active.id)){store.active=data.active;g=data.active;E.restore(g);restoreDraft()}save();renderHistory();tick()},null)}catch(err){alert('Не удалось импортировать: '+err.message)}};
+function validGame(x){try{return !!validShape(x)&&!!E.rebuild(x,wordKnown)}catch{return false}}
+function validShape(x){return x&&typeof x.id==='string'&&Number.isInteger(x.w)&&x.w>=4&&x.w<=12&&Number.isInteger(x.h)&&x.h>=4&&x.h<=12&&Array.isArray(x.players)&&x.players.length===2&&x.players.every(n=>typeof n==='string')&&Array.isArray(x.board)&&x.board.length===x.w*x.h&&x.board.every(c=>typeof c==='string'&&/^[А-ЯЁ]?$/.test(c))&&Array.isArray(x.initial)&&x.initial.length===x.board.length&&x.initial.every(c=>typeof c==='string'&&/^[А-ЯЁ]?$/.test(c))&&Array.isArray(x.moves)&&x.moves.every(m=>m&&[0,1].includes(m.player)&&['word','skip','timeout','resign'].includes(m.type)&&(m.type!=='word'||(typeof m.word==='string'&&Number.isInteger(m.index)&&m.index>=0&&m.index<x.board.length&&Array.isArray(m.path)&&m.path.every(i=>Number.isInteger(i)&&i>=0&&i<x.board.length))))&&Array.isArray(x.scores)&&x.scores.length===2&&x.scores.every(Number.isFinite)&&Array.isArray(x.skips)&&x.skips.length===2&&x.skips.every(Number.isFinite)&&Array.isArray(x.used)&&x.used.every(w=>typeof w==='string')&&Array.isArray(x.remaining)&&x.remaining.length===2&&x.remaining.every(Number.isFinite)&&[0,1].includes(x.turn)&&['turn','game','none'].includes(x.mode)&&Number.isFinite(x.limit)&&typeof x.seed==='string'&&Number.isFinite(x.created)&&['active','done'].includes(x.status)&&(x.winner===null||[0,1].includes(x.winner))&&(x.deadline===null||Number.isFinite(x.deadline))}
+$('import-file').onchange=async e=>{let file=e.target.files[0];e.target.value='';if(!file)return;try{let data=JSON.parse(await file.text());if(data.version!==1||!Array.isArray(data.history)||!data.history.every(x=>validGame(x)&&x.status==='done')||data.active&&(!validGame(data.active)||data.active.status!=='active')||!Array.isArray(data.added)||!data.added.every(w=>typeof w==='string')||!Array.isArray(data.profiles)||!data.profiles.every(n=>typeof n==='string'))throw Error('Неверный формат файла');ask('Импорт истории','Завершённые партии объединятся без дубликатов. '+(store.active&&data.active?'Текущая незавершённая партия будет сохранена, импортированная пропущена.':''),'Импортировать',()=>{const map=new Map(store.history.map(x=>[x.id,x]));for(let x of data.history)if(!map.has(x.id)&&x.id!==store.active?.id)map.set(x.id,E.rebuild(x));store.history=[...map.values()].sort((a,b)=>b.created-a.created);store.added=[...new Set([...store.added,...data.added])];store.profiles=[...new Set([...store.profiles,...data.profiles].map(canonicalName))];if(Array.isArray(data.hiddenProfiles))store.hiddenProfiles=[...new Set([...hiddenNames(),...data.hiddenProfiles.filter(n=>typeof n==='string').map(canonicalName)])];if(!store.active&&data.active&&!map.has(data.active.id)){store.active=E.rebuild(data.active);g=store.active;E.restore(g);restoreDraft()}save();renderHistory();tick()},null)}catch(err){alert('Не удалось импортировать: '+err.message)}};
 $('adjectives').disabled=!ADJECTIVES.length;$('adverbs').disabled=!ADVERBS.length;updateDictionaryStatus();$('dictionary-info').textContent='OpenCorpora, редакция 417150 (через pymorphy3-dicts-ru). '+WORDS.length.toLocaleString('ru-RU')+' существительных, '+ADJECTIVES.length.toLocaleString('ru-RU')+' прилагательных и '+ADVERBS.length.toLocaleString('ru-RU')+' наречий. Существительные: именительный падеж единственного числа или только множественного числа. Полные прилагательные: именительный падеж, единственное число, все три рода. Имена собственные, сокращения и ошибочные формы исключены. Данные CC BY-SA 3.0. Словари могут содержать редкие слова и быть неполными.';$('start').disabled=true;
 // Offline download is independent of saved games and game settings.
 const offline=BALDA_OFFLINE,offlineButton=$('offline-download'),offlineProgress=$('offline-progress');
@@ -547,7 +589,7 @@ async function downloadOffline(){
  offlineBusy=true;offlineButton.disabled=true;
  const storage=navigator.storage;
  if(storage&&typeof storage.persist==='function'){try{storage.persist().catch(()=>{})}catch(e){}}
- let temp=null,progressTimer=null;
+ let progressTimer=null;
  try{
   offlineStatus('Проверка новой версии…');
   let latest;
@@ -558,6 +600,12 @@ async function downloadOffline(){
   }
   if(latest!==offline.version){
    try{sessionStorage.setItem('balda-offline-reload',latest)}catch(e){}
+   if(!/^\d{8}-\d{4}$/.test(latest))throw Error('Invalid version');
+   const reg=await navigator.serviceWorker.register('./sw.js?v='+latest,{updateViaCache:'none'});
+   const worker=reg.installing||reg.waiting;
+   if(worker&&worker.state!=='activated')await new Promise((ok,fail)=>worker.addEventListener('statechange',()=>{
+    if(worker.state==='activated')ok();if(worker.state==='redundant')fail(Error('Update failed'))
+   }));
    offlineStatus('Найдена новая версия. Открываем её…');
    location.reload();return;
   }
@@ -569,20 +617,15 @@ async function downloadOffline(){
    if(!installed||!currentWorker())await registerOffline();
    clearInterval(progressTimer);progressTimer=null;
   }else{
-   // Deliberate full refresh. Use a staging cache; the active offline copy
-   // is untouched unless all files have downloaded successfully.
-   temp='balda-download-'+offline.version+'-'+Date.now();
-   const staged=await caches.open(temp);
-   offlineProgressState(0,offline.files.length);
-   await offline.download(staged,{fresh:true,onProgress:offlineProgressState});
-   if(await offline.serverVersion()!==offline.version)throw Error('New release appeared during download');
-   await offline.copyBundle(staged,await caches.open(offline.name));
+   // Cache.addAll performs a single batch transaction, including replacements.
+   const cache=await caches.open(offline.name);
+   await cache.addAll(offline.files.map(f=>new Request(offline.canonical(f),{cache:'reload'})));
   }
   if(await localFileCount()!==offline.files.length||!currentWorker())throw Error('Offline verification failed');
   offlineStatus('✓ Все '+offline.files.length+' файлов загружены и проверены. Можно играть без интернета.');
   offlineProgress.max=offline.files.length;offlineProgress.value=offline.files.length;
  }catch(e){const done=await localFileCount();offlineStatus(done===offline.files.length&&currentWorker()?'Не удалось обновить. Сохранённая версия готова к автономной работе.':'Не удалось завершить загрузку. Подключись к интернету и повтори.');console.warn('Offline download:',e)}
- finally{if(progressTimer)clearInterval(progressTimer);if(temp)try{await caches.delete(temp)}catch(e){}offlineBusy=false;offlineButton.disabled=false;offlineProgress.classList.add('hidden')}
+ finally{if(progressTimer)clearInterval(progressTimer);offlineBusy=false;offlineButton.disabled=false;offlineProgress.classList.add('hidden')}
 }
 offlineButton.onclick=downloadOffline;
 try{const requested=sessionStorage.getItem('balda-offline-reload');if(requested===offline.version){sessionStorage.removeItem('balda-offline-reload');initialOffline.then(()=>{if(currentWorker())updateOfflineStatus();else downloadOffline()})}else if(requested){sessionStorage.removeItem('balda-offline-reload');offlineStatus('Обновление ещё не загрузилось. Нажми кнопку повторно.')}}catch(e){}
@@ -594,7 +637,20 @@ async function initializeGame(){
  if(desktopFullscreen&&!isFullscreen())setFullscreenGate(true,fullscreenSupported()?'':'Этот браузер не поддерживает полноэкранный режим.');else syncFullscreen();
  view('play');
 }
-initializeGame();
+if(navigator.locks?.request){
+ navigator.locks.request('balda-writer',{ifAvailable:true},lock=>{
+  if(!lock){
+   document.body.inert=true;alert('Балда уже открыта. Закройте другое окно и обновите страницу.');
+   return;
+  }
+  void initializeGame();
+  return new Promise(resolve=>{
+   window.addEventListener('pagehide',()=>resolve(),{once:true});
+   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+  });
+ }).catch(e=>{console.error(e);document.body.textContent='Unable to start safely. Reload the app.'});
+}else void initializeGame();
+
 if(typeof ResizeObserver!=='undefined'){const sizeObserver=new ResizeObserver(()=>syncKeyboardSize());sizeObserver.observe(document.querySelector('#game .game-main'));const controlsObserver=new ResizeObserver(()=>{const h=$('game-controls').getBoundingClientRect().height;if(h>0)$('game').style.setProperty('--controls-height',Math.ceil(h)+'px')});controlsObserver.observe($('game-controls'))}
 window.addEventListener('resize',()=>{if(g)applyLayout();syncKeyboardSize();for(const [c,chain] of [[$('board'),path],[$('replay-board'),replayGame?.moves[replayIndex-1]?.path||[]]]){c.querySelector('.trail')?.remove();if(c.getBoundingClientRect().width)drawTrail(c,chain)}});
 

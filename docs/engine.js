@@ -18,4 +18,37 @@ E.restore=(g,now=Date.now())=>{
  if(!g.spent)g.spent=[0,0];
  g.skips=[0,0];for(const m of g.moves)g.skips[m.player]=m.type==='skip'?1:0;
 if(g.status!=='active')return;if(g.waiting===true){g.deadline=null;return}const ms=Number.isFinite(g.checkpointMs)?g.checkpointMs:Number.isFinite(g.pausedMs)?g.pausedMs:g.mode==='game'?g.remaining[g.turn]*1000:g.limit*1000;if(g.mode!=='none')g.pausedMs=Math.max(0,ms);g.waiting=true;g.deadline=null};
-E.expire=(g,now=Date.now())=>{if(g.status!=='active'||g.waiting||g.deadline===null||now<g.deadline)return false;if(g.mode==='game'){g.moves.push({type:'timeout',player:g.turn,at:now});E.finish(g,1-g.turn,'Время партии истекло',now)}else E.skip(g,'Время хода истекло',now);return true};E.commit=(g,p,path,now=Date.now())=>{if(g.status!=='active')return 'Партия завершена.';let err=E.validate(g,p,path);if(err)return err;const word=E.word(g,p,path),t=g.turn;g.board[p.index]=p.letter;g.used.push(E.normalize(word,g.yo));g.skips[t]=0;g.scores[t]+=path.length;g.moves.push({type:'word',player:t,index:p.index,letter:p.letter,path:[...path],word,points:path.length,at:now});if(g.board.every(Boolean))E.finish(g,g.scores[0]===g.scores[1]?null:g.scores[0]>g.scores[1]?0:1,'Поле заполнено',now);else E.switch(g,now);return ''};E.resign=(g,now=Date.now())=>{if(g.status!=='active')return;g.moves.push({type:'resign',player:g.turn,at:now});E.finish(g,1-g.turn,'Игрок сдался',now)};E.endByScore=(g,now=Date.now())=>{if(g.status!=='active')return;E.finish(g,g.scores[0]===g.scores[1]?null:g.scores[0]>g.scores[1]?0:1,'Партия завершена по счёту',now)};E.replay=(g,n)=>{let b=g.initial.slice();for(const m of g.moves.slice(0,n))if(m.type==='word')b[m.index]=m.letter;return b};if(typeof module!=='undefined')module.exports=E;else root.Balda=E})(globalThis);
+E.expire=(g,now=Date.now())=>{if(g.status!=='active'||g.waiting||g.deadline===null||now<g.deadline)return false;if(g.mode==='game'){g.moves.push({type:'timeout',player:g.turn,at:now});E.finish(g,1-g.turn,'Время партии истекло',now)}else E.skip(g,'Время хода истекло',now);return true};E.commit=(g,p,path,now=Date.now())=>{if(g.status!=='active')return 'Партия завершена.';let err=E.validate(g,p,path);if(err)return err;const word=E.word(g,p,path),t=g.turn;g.board[p.index]=p.letter;g.used.push(E.normalize(word,g.yo));g.skips[t]=0;g.scores[t]+=path.length;g.moves.push({type:'word',player:t,index:p.index,letter:p.letter,path:[...path],word,points:path.length,at:now});if(g.board.every(Boolean))E.finish(g,g.scores[0]===g.scores[1]?null:g.scores[0]>g.scores[1]?0:1,'Поле заполнено',now);else E.switch(g,now);return ''};E.resign=(g,now=Date.now())=>{if(g.status!=='active')return;g.moves.push({type:'resign',player:g.turn,at:now});E.finish(g,1-g.turn,'Игрок сдался',now)};E.endByScore=(g,now=Date.now())=>{if(g.status!=='active')return;E.finish(g,g.scores[0]===g.scores[1]?null:g.scores[0]>g.scores[1]?0:1,'Партия завершена по счёту',now)};E.replay=(g,n)=>{let b=g.initial.slice();for(const m of g.moves.slice(0,n))if(m.type==='word')b[m.index]=m.letter;return b};
+// Rebuild deterministic fields from the seed and the ordered move log.
+E.rebuild=(x,known=()=>true)=>{
+ if(!Number.isInteger(x.w)||!Number.isInteger(x.h)||x.w<4||x.h<4||x.w>12||x.h>12||
+    !Array.isArray(x.moves)||!Number.isInteger(x.min)||x.min<2||
+    typeof x.seed!=='string'||x.seed.length!==x.w||!/^[а-яё]+$/i.test(x.seed)||!known(x.seed,x.yo,x))throw Error('Invalid seed');
+ const state=E.make({w:x.w,h:x.h,mode:x.mode,limit:x.limit,min:x.min,yo:x.yo,diag:x.diag},x.seed,x.created,()=>0);
+ state.turn=x.moves[0]?.player??x.turn;
+ for(const m of x.moves){
+  if(state.status!=='active'||m.player!==state.turn||![0,1].includes(m.player))throw Error('Invalid turn');
+  E.start(state,m.at);
+  if(m.type==='word'){
+   if(!Array.isArray(m.path)||!Number.isInteger(m.index)||!(/^[А-ЯЁ]$/).test(m.letter)||
+      E.validate(state,m,m.path))throw Error('Invalid path');
+   const word=E.word(state,m,m.path);
+   if(!known(word,x.yo,x)||(m.word!==undefined&&m.word!==word)||(m.points!==undefined&&m.points!==m.path.length))throw Error('Invalid word');
+   E.commit(state,m,m.path,m.at);
+  }else if(m.type==='skip')E.skip(state,m.reason,m.at);
+  else if(m.type==='resign')E.resign(state,m.at);
+  else if(m.type==='timeout'&&x.mode==='game')E.finish(state,1-state.turn,'Время партии истекло',m.at);
+  else throw Error('Invalid event');
+ }
+ if(x.status==='done'&&state.status==='active')E.endByScore(state,x.ended);
+ for(const k of ['board','initial','scores','used','winner','status','turn']){
+  if(x[k]!==undefined&&JSON.stringify(x[k])!==JSON.stringify(state[k]))throw Error('Inconsistent '+k);
+ }
+ return {...x,initial:state.initial,board:state.board,scores:state.scores,used:state.used,skips:state.skips,winner:state.winner,
+  moves:x.moves.map((m,i)=>m.type==='word'?state.moves[i]:m)};
+};
+E.pack=game=>{
+ const {board,initial,scores,used,skips,winner,moves,...source}=game;
+ return {...source,moves:moves.map(({word,points,...event})=>event)};
+};
+if(typeof module!=='undefined')module.exports=E;else root.Balda=E})(globalThis);
