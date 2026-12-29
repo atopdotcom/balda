@@ -599,6 +599,7 @@ async function downloadOffline(){
    throw Error('No network connection');
   }
   if(latest!==offline.version){
+   updatePhase='downloading';
    try{sessionStorage.setItem('balda-offline-reload',latest)}catch(e){}
    if(!/^\d{8}-\d{4}$/.test(latest))throw Error('Invalid version');
    const reg=await navigator.serviceWorker.register('./sw.js?v='+latest,{updateViaCache:'none'});
@@ -607,8 +608,9 @@ async function downloadOffline(){
     const tick=()=>{
      if(worker.state==='activated'){clearInterval(timer);ok();return}
      if(worker.state==='redundant'){clearInterval(timer);fail(Error('Update failed'));return}
-     if(worker.state==='installed'&&!document.hidden&&(!g||g.status!=='active')&&!blocked)
-      worker.postMessage({type:'APPLY_UPDATE'});
+     if(worker.state==='installed'&&!document.hidden&&(!g||g.status!=='active')&&!blocked){
+      updatePhase='installing';worker.postMessage({type:'APPLY_UPDATE'});
+     }
     };
     const timer=setInterval(tick,500);worker.addEventListener('statechange',tick);tick();
    });
@@ -630,7 +632,7 @@ async function downloadOffline(){
   if(await localFileCount()!==offline.files.length||!currentWorker())throw Error('Offline verification failed');
   offlineStatus('✓ Все '+offline.files.length+' файлов загружены и проверены. Можно играть без интернета.');
   offlineProgress.max=offline.files.length;offlineProgress.value=offline.files.length;
- }catch(e){updateFailure=true;const done=await localFileCount();offlineStatus(done===offline.files.length&&currentWorker()?'Не удалось обновить. Сохранённая версия готова к автономной работе.':'Не удалось завершить загрузку. Подключись к интернету и повтори.');console.warn('Offline download:',e)}
+ }catch(e){updateFailure=true;updatePhase=navigator.onLine?'failed':'offline';const done=await localFileCount();offlineStatus(done===offline.files.length&&currentWorker()?'Не удалось обновить. Сохранённая версия готова к автономной работе.':'Не удалось завершить загрузку. Подключись к интернету и повтори.');console.warn('Offline download:',e)}
  finally{if(progressTimer)clearInterval(progressTimer);offlineBusy=false;offlineButton.disabled=false;offlineProgress.classList.add('hidden')}
 }
 offlineButton.onclick=downloadOffline;
@@ -663,21 +665,22 @@ window.addEventListener('resize',()=>{if(g)applyLayout();syncKeyboardSize();for(
 window.addEventListener('orientationchange',()=>{requestAnimationFrame(syncKeyboardSize);setTimeout(syncKeyboardSize,250)});if(window.visualViewport){window.visualViewport.addEventListener('resize',syncKeyboardSize)}
 
 // The module owns its update lifecycle and exposes only non-sensitive status.
-let availableRelease=null,updateFailure=false,checkingRelease=false;
+let availableRelease=null,updateFailure=false,checkingRelease=false,updatePhase="unknown";
 async function checkModuleUpdate(){
- if(checkingRelease||!navigator.onLine)return;
- checkingRelease=true;
+ if(checkingRelease)return;
+ if(!navigator.onLine){updatePhase='offline';return}
+ checkingRelease=true;updatePhase="checking";
  try{
   const latest=await offline.serverVersion();
   if(!/^\d{8}-\d{4}$/.test(latest))throw Error('Invalid release');
-  availableRelease=latest===offline.version?null:latest;updateFailure=false;
+  availableRelease=latest===offline.version?null:latest;updateFailure=false;updatePhase=availableRelease?"waiting":"current";
   if(availableRelease&&(!g||g.status!=='active')&&!blocked&&!offlineBusy)await downloadOffline();
- }catch{updateFailure=true}finally{checkingRelease=false}
+ }catch{updateFailure=true;updatePhase=navigator.onLine?"failed":"offline"}finally{checkingRelease=false}
 }
 window.marksModule={
  status:()=>({protocol:1,id:'balda',version:offline.version,
   state:blocked||updateFailure?'error':offlineBusy?'busy':!loaded?'unknown':'normal',
-  update:updateFailure?'failed':offlineBusy?'checking':availableRelease?'pending':currentWorker()?'current':'unknown',
+  phase:updatePhase,targetVersion:availableRelease,update:updateFailure?'failed':offlineBusy?'checking':availableRelease?'pending':currentWorker()?'current':'unknown',
   lastSync:null,safe:loaded&&!blocked&&!offlineBusy&&(!g||g.status!=='active'),settings:false}),
  command:type=>{if(type==='CHECK_UPDATES')return checkModuleUpdate();throw Error('Unsupported action')}
 };

@@ -1,4 +1,4 @@
-importScripts('./offline.js?v=20261228-1136');
+importScripts('./offline.js?v=20261229-1421');
 const OFFLINE=BALDA_OFFLINE,NAME=OFFLINE.name;
 function activeRelease(worker){
  return new Promise(resolve=>{
@@ -46,4 +46,22 @@ self.addEventListener('fetch',e=>{
 self.addEventListener('message',e=>{
  if(e.data?.type==='GET_RELEASE')e.ports[0]?.postMessage({version:OFFLINE.version});
  if(e.data?.type==='APPLY_UPDATE'&&e.source?.url?.startsWith(self.registration.scope))e.waitUntil(self.skipWaiting());
+});
+
+// Only activate from a probe when no application window is using this scope.
+self.addEventListener('message',event=>{
+ if(event.data?.type!=='APPLY_IF_UNUSED')return;
+ const expected='balda-writer';
+ event.waitUntil((async()=>{
+  const reply=ok=>event.ports[0]?.postMessage({ok});
+  if(event.data.lock!==expected||!self.navigator?.locks){reply(false);return}
+  try{
+   await self.navigator.locks.request(expected,{ifAvailable:true},async lock=>{
+    if(!lock){reply(false);return}
+    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    if(windows.some(w=>w.url.startsWith(self.registration.scope))){reply(false);return}
+    await self.skipWaiting();reply(true);
+   });
+  }catch{reply(false)}
+ })());
 });
