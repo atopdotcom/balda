@@ -334,3 +334,17 @@ body.game-screen #game{top:0;right:0;bottom:0;left:0;padding:40px 8px 8px!import
 
 #game .hint-count{white-space:nowrap;font-size:clamp(10px,2.2vw,14px);font-weight:650}
 #game .player-foot{gap:4px}
+
+.player-fields>div{min-width:0}
+.player-fields label{margin-bottom:5px}
+.player-fields label:not(:first-child){margin-top:9px;font-weight:500}
+.player-fields small{display:block;color:#526b59;margin:4px 0 10px}
+#game .player-rating{font-size:clamp(12px,2.2vw,15px);min-height:30px;padding:3px 8px;background:transparent;color:inherit;border-color:currentColor}
+#game .player .name{font-size:clamp(20px,3.2vw,34px);font-weight:800}
+#game .player .score{font-size:clamp(30px,4.5vw,46px)}
+#game .word-entry{font-size:clamp(19px,3vw,30px);font-weight:750;line-height:1.3;padding:6px 9px}
+#game .word-entry span{font-size:.8em}
+#game .duplicate-notice{position:absolute;z-index:36;top:0;left:5%;right:5%;padding:12px;border:2px solid #b78600;border-radius:12px;background:#fff2ad;color:#523800;text-align:center;pointer-events:none}
+.duplicate-notice span{display:block;color:#855900;font-size:clamp(25px,5vw,46px);font-weight:900;overflow-wrap:anywhere;animation:duplicate-blink 1s ease-in-out infinite}
+@keyframes duplicate-blink{0%,100%{opacity:1}50%{opacity:.38}}
+@media(prefers-reduced-motion:reduce){.duplicate-notice span{animation:none}}

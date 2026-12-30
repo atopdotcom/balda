@@ -51,4 +51,33 @@ E.pack=game=>{
  const {board,initial,scores,used,skips,winner,moves,...source}=game;
  return {...source,moves:moves.map(({word,points,...event})=>event)};
 };
+// Player identity is local and case-insensitive. Preserve the established Ira aliases.
+E.playerName=name=>{
+ const n=String(name??'').trim().replace(/\s+/g,' ');
+ return /^(ира|ирина|ирена)$/iu.test(n)?'Ира':n;
+};
+E.playerKey=name=>E.playerName(name).toLocaleLowerCase('ru-RU');
+// Ratings are derived from completed, explicitly rated games only.
+E.playerRatings=(games,names=[])=>{
+ const ratings=new Map();
+ const get=name=>{
+  const key=E.playerKey(name);
+  if(!ratings.has(key))ratings.set(key,{rating:1200,games:0});
+  return ratings.get(key);
+ };
+ names.forEach(get);
+ const ordered=games.filter(g=>g.status==='done'&&g.rated===true&&!g.computer&&
+  Array.isArray(g.players)&&g.players.length===2&&
+  g.players.every(n=>typeof n==='string'&&E.playerKey(n))&&
+  E.playerKey(g.players[0])!==E.playerKey(g.players[1])&&
+  (g.winner===null||g.winner===0||g.winner===1))
+  .sort((a,b)=>(a.ended??a.created)-(b.ended??b.created)||String(a.id).localeCompare(String(b.id)));
+ for(const g of ordered){
+  const a=get(g.players[0]),b=get(g.players[1]);
+  const expected=1/(1+10**((b.rating-a.rating)/400));
+  const score=g.winner===null?.5:g.winner===0?1:0,delta=32*(score-expected);
+  a.rating+=delta;b.rating-=delta;a.games++;b.games++;
+ }
+ return ratings;
+};
 if(typeof module!=='undefined')module.exports=E;else root.Balda=E})(globalThis);

@@ -4,6 +4,10 @@ Offline-first, buildless Russian word game for two local players or one player a
 
 Rules: variable rectangular boards 4–12 cells per side, configurable diagonals, per-turn/chess/untimed modes, two consecutive passes by the same player lose, surrender, local history and replay. Nouns in nominative singular, including plural-only nouns; optional full adjectives in nominative singular of any gender and dictionary adverbs; invalid words reset the attempted move without affecting the board or score.
 
+Choose a saved player in the setup dropdown or enter a new name. Names are matched locally without case or extra whitespace; the existing Ira aliases share a profile. New completed human-versus-human games update Elo from 1200 with K=32. Earlier games and computer games do not affect Elo. Ratings are derived from the saved game history and appear in setup, player cards and statistics.
+
+Repeating a word shows a yellow warning and plays the existing warning sound when sound is enabled. The next tap dismisses the attempted word without changing the board, score or turn.
+
 Run engine tests: node tests/engine.test.cjs.
 Dictionary provenance and licence: docs/dictionaries/dictionary-license.txt.
 
