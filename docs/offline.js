@@ -1,10 +1,10 @@
 /* Shared offline release manifest, used by the page and service worker. */
 (function(root){
  'use strict';
- const version='20261230-1210',label='2026.12.30 12:10';
+ const version='20261230-1604',label='2026.12.30 16:04';
  const scopeSuffix='-scope-'+encodeURIComponent(new URL('./',root.location.href).href);
  const name='balda-cache-'+version+scopeSuffix;
- const files=['./update-probe.js','./module-bridge.js','./','./index.html','./style.css?v='+version,'./engine.js?v=20261230-1210','./app.js?v='+version,'./trie.js?v='+version,'./search.js?v='+version,'./search-worker.js?v='+version,'./offline.js?v='+version,'./dictionaries/dictionary.js?v=18','./dictionaries/adjectives.js?v=18','./dictionaries/adverbs.js?v=18','./manifest.webmanifest','./icon-192.png','./icon-512.png','./dictionaries/dictionary-license.txt','./dictionaries/lookup.js?v=21','./dictionaries/definitions/LICENSE.txt','./dictionaries/definitions/manifest.json',...Array.from({length:64},(_,i)=>'./dictionaries/definitions/'+String(i).padStart(2,'0')+'.json.gz?v=18')];
+ const files=['./update-probe.js','./module-bridge.js','./','./index.html','./style.css?v='+version,'./engine.js?v=20261230-1604','./app.js?v='+version,'./trie.js?v='+version,'./search.js?v='+version,'./search-worker.js?v='+version,'./offline.js?v='+version,'./dictionaries/dictionary.js?v=18','./dictionaries/adjectives.js?v=18','./dictionaries/adverbs.js?v=18','./manifest.webmanifest','./icon-192.png','./icon-512.png','./dictionaries/dictionary-license.txt','./dictionaries/lookup.js?v=21','./dictionaries/definitions/LICENSE.txt','./dictionaries/definitions/manifest.json',...Array.from({length:64},(_,i)=>'./dictionaries/definitions/'+String(i).padStart(2,'0')+'.json.gz?v=18')];
  const canonical=file=>new URL(file,root.location.href).href;
  async function count(cache){const entries=await Promise.all(files.map(file=>cache.match(canonical(file))));return entries.filter(r=>r&&r.ok).length}
  async function download(cache,{onProgress=()=>{},fresh=false}={}){

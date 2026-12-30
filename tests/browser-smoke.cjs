@@ -51,6 +51,25 @@ async function main(){
  assert.ok(result.choices.some(s=>s.includes('Марк')&&s.includes('Эло')));
  assert.equal(result.selected,'Марк');assert.equal(result.rating,1184);
  assert.equal(result.shown,true);assert.equal(result.cleared,true);assert.equal(result.unchanged,true);
+ // Exercise the actual pointerup followed by the browser-generated click.
+ const cells=await evaluate(`(()=>{
+  swallowDuplicateClick=false;
+  g=E.make({w:4,h:4,players:['Марк','Ира'],mode:'none',limit:0,yo:false,diag:false,min:3},'море',300,()=>0);
+  g.waiting=false;g.used.push('ром');pending={index:1,letter:'Р'};path=[];
+  setFullscreenGate(false);view('play');renderGame();
+  const first=$('board').querySelector('[data-i="1"]');first.scrollIntoView({block:'center'});
+  return [1,5,4].map(i=>{const r=$('board').querySelector('[data-i="'+i+'"]').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}});
+ })()`);
+ const mouse=(type,point,buttons=0)=>send('Input.dispatchMouseEvent',{type,...point,button:buttons||type!=='mouseMoved'?'left':'none',buttons,clickCount:type==='mouseMoved'?0:1});
+ await mouse('mousePressed',cells[0],1);
+ await mouse('mouseMoved',cells[1],1);
+ await mouse('mouseMoved',cells[2],1);
+ await mouse('mouseReleased',cells[2]);
+ await sleep(250);
+ const warningState=await evaluate(`({shown:!$('duplicate-notice').classList.contains('hidden'),word:$('duplicate-word').textContent})`);
+ assert.equal(warningState.shown&&warningState.word==='РОМ',true,'warning survives the completing gesture');
+ await mouse('mousePressed',cells[2],1);await mouse('mouseReleased',cells[2]);
+ assert.equal(await evaluate(`$('duplicate-notice').classList.contains('hidden')&&!pending&&!path.length`),true,'next tap dismisses without starting a new move');
  ws.send(JSON.stringify({id:999999,method:'Browser.close'}));
  await sleep(1500);
  console.log('Browser smoke passed: player picker, Elo, duplicate notice and reset.');

@@ -259,8 +259,10 @@ for(const type of ['pointerup','pointercancel'])document.addEventListener(type,(
  if(swallowDuplicateClick)setTimeout(()=>{swallowDuplicateClick=false},0);
 },true);
 document.addEventListener('click',e=>{
- if(!duplicateActive&&!swallowDuplicateClick)return;
- e.preventDefault();e.stopImmediatePropagation();swallowDuplicateClick=false;if(duplicateActive)dismissDuplicate();
+ // The gesture that revealed the warning may also generate a click.
+ // Only swallow the click belonging to the next pointerdown.
+ if(!swallowDuplicateClick)return;
+ e.preventDefault();e.stopImmediatePropagation();swallowDuplicateClick=false;
 },true);
 document.addEventListener('keydown',e=>{
  if(!duplicateActive)return;

@@ -1,4 +1,4 @@
-importScripts('./offline.js?v=20261230-1210');
+importScripts('./offline.js?v=20261230-1604');
 const OFFLINE=BALDA_OFFLINE,NAME=OFFLINE.name;
 function activeRelease(worker){
  return new Promise(resolve=>{
